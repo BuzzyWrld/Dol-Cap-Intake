@@ -1,0 +1,18 @@
+# DOL Capital Solutions — ISO Deal Desk
+
+> Intake form where ISOs and brokers submit financing deals to DOL Capital Solutions (De Osu Legacy LLC). Deals are routed to lenders; ISOs get an indication within 24 hours. Contact: contact@dolcapsolutions.com
+
+## How an AI agent should submit a deal
+
+1. Map the deal to the fields in [deal-schema.json](deal-schema.json). Use the exact field names and enum values. Money is a plain number in USD.
+2. Pick one way to fill the form:
+   - URL prefill: open `index.html?mode=all&loan_type=bridge&loan_amount=1250000&value=1800000&property_type=sfr&property_state=NY&borrower_name=Atlantic%20Holdings%20LLC&iso_name=Jane%20Doe&iso_email=jane@example.com`. `mode=all` puts every field on one page.
+   - JavaScript: `window.DOLIntake.fill({...})` returns `{filled, skipped}`. Then `await window.DOLIntake.submit()` returns `{ok, deal_id, deal}`.
+   - Paste box: "Paste a deal to autofill" accepts JSON or `Label: value` lines.
+3. Required: loan_type, loan_amount, borrower_name, iso_name, iso_email. Also property_type and property_state for real-estate loans (everything except business_capital and other).
+4. Check the result with `window.DOLIntake.getDeal()` before submitting. It includes calculated LTV, LTC, ARV-LTV and an estimated DSCR (8% interest-only).
+5. Never include Social Security numbers, dates of birth or bank account numbers.
+
+## Files
+- [index.html](index.html): the form
+- [deal-schema.json](deal-schema.json): field definitions (JSON Schema)
