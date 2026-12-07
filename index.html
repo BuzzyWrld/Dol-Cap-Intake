@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Submit a Deal | DOL Capital Solutions</title>
+<meta name="description" content="ISO deal submission desk for DOL Capital Solutions. Four steps, about 90 seconds. Machine-readable: see /deal-schema.json and /llms.txt.">
+<link rel="alternate" type="application/json" href="deal-schema.json" title="Deal submission schema">
+<link rel="help" href="llms.txt" title="Instructions for AI agents">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "DOL Capital Solutions — ISO Deal Submission",
+  "description": "Form for ISOs and brokers to submit financing deals (bridge, DSCR, construction, fix & flip, commercial, business capital, multifamily, construction-to-perm). Field definitions in deal-schema.json. Agents can prefill via URL query parameters using the field names, call window.DOLIntake.fill(object), or open ?mode=all to see every field on one page.",
+  "publisher": {"@type": "Organization", "name": "DOL Capital Solutions", "legalName": "De Osu Legacy LLC", "email": "contact@dolcapsolutions.com"}
+}
+</script>
+<style>
+:root{
+  --bg:#0a0a0c; --panel:#121215; --panel2:#17171b; --line:#25252b; --line2:#34343c;
+  --gold:#c9a24a; --gold2:#e8cd86; --goldbg:rgba(201,162,74,.09);
+  --text:#f2eee5; --muted:#8e8a82; --dim:#5f5c57; --ok:#7fc59a; --err:#e07a6a;
+  --serif:'Cormorant Garamond',Georgia,serif; --sans:'Manrope',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+  --r:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+fieldset{border:0;min-width:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:
+  radial-gradient(900px 500px at 85% -10%,rgba(201,162,74,.10),transparent 60%),
+  radial-gradient(700px 400px at -10% 110%,rgba(201,162,74,.05),transparent 60%);z-index:0}
+.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:0 28px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* header */
+header{border-bottom:1px solid var(--line);position:relative;z-index:2}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:72px}
+.brand b{font-family:var(--serif);font-size:24px;font-weight:700;color:var(--gold2);letter-spacing:.2px;display:block;line-height:1}
+.brand span{font-size:9.5px;letter-spacing:3.2px;color:var(--muted);text-transform:uppercase}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:99px;padding:7px 14px;font-size:12.5px;color:var(--muted)}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(127,197,154,.15)}
+
+/* hero */
+.hero{padding:44px 0 26px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.eyebrow{font-size:11px;letter-spacing:3px;color:var(--gold);text-transform:uppercase;font-weight:600}
+h1{font-family:var(--serif);font-size:clamp(40px,6vw,64px);line-height:1;font-weight:600;margin-top:10px}
+h1 em{color:var(--gold2);font-style:italic}
+.meta{display:flex;gap:10px;flex-wrap:wrap}
+.meta span{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.meta svg{width:15px;height:15px;stroke:var(--gold)}
+
+/* rail */
+.rail{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:22px}
+.rail button{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);transition:.2s}
+.rail .n{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line2);font-family:var(--mono);font-size:12px;color:var(--muted);transition:.2s}
+.rail .t{font-size:13px;font-weight:600;color:var(--muted)}
+.rail .s{font-size:11.5px;color:var(--dim)}
+.rail button.on{border-color:var(--gold);background:var(--goldbg)}
+.rail button.on .n{background:var(--gold);color:#111;border-color:var(--gold)}
+.rail button.on .t{color:var(--text)}
+.rail button.done .n{border-color:var(--gold);color:var(--gold)}
+.rail button.done .n::after{content:"✓"}
+.rail button.done .n b{display:none}
+.bar{height:3px;background:var(--line);border-radius:3px;margin:-12px 0 22px;overflow:hidden}
+.bar i{display:block;height:100%;width:25%;background:linear-gradient(90deg,var(--gold),var(--gold2));transition:width .45s cubic-bezier(.2,.8,.2,1)}
+
+/* layout */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start;padding-bottom:60px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.step{display:none;padding:30px 30px 8px;animation:in .4s cubic-bezier(.2,.8,.2,1)}
+.step.on{display:block}
+body.all .step{display:block;border-bottom:1px solid var(--line)}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.sh{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+.sh .tag{font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--gold);border:1px solid rgba(201,162,74,.4);background:var(--goldbg);border-radius:8px;padding:6px 10px}
+.sh h2{font-family:var(--serif);font-size:30px;font-weight:600;line-height:1}
+.q{margin-bottom:26px}
+.q[hidden]{display:none}
+.ql{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);font-weight:600}
+.ql .ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line2)}
+.ql .ic svg{width:14px;height:14px;stroke:var(--gold)}
+.ql .req{color:var(--gold)}
+.ql .hint{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500;color:var(--dim);font-size:12px}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tiles.four{grid-template-columns:repeat(4,1fr)}
+.tile{position:relative;display:block;cursor:pointer}
+.tile input{position:absolute;opacity:0;pointer-events:none}
+.tile .in{height:100%;display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:16px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel2);transition:.18s}
+.tile svg{width:30px;height:30px;stroke:var(--gold2);stroke-width:1.4;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:.18s}
+.tile b{font-size:14.5px;font-weight:700;display:block}
+.tile small{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+.tile .k{position:absolute;top:12px;right:12px;font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--line2);border-radius:5px;padding:1px 6px}
+.tile:hover .in{border-color:var(--line2);transform:translateY(-2px)}
+.tile input:checked + .in{border-color:var(--gold);background:linear-gradient(160deg,rgba(201,162,74,.16),rgba(201,162,74,.03));box-shadow:0 10px 30px -12px rgba(201,162,74,.35)}
+.tile input:focus-visible + .in{outline:2px solid var(--gold2);outline-offset:2px}
+.tiles.four .in{align-items:center;text-align:center;padding:14px 10px}
+.tiles.four svg{width:26px;height:26px}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative;cursor:pointer}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{display:inline-flex;align-items:center;gap:7px;padding:10px 16px;border-radius:99px;border:1px solid var(--line2);background:var(--panel2);font-size:13.5px;font-weight:600;color:var(--muted);transition:.15s}
+.chip:hover span{color:var(--text)}
+.chip input:checked + span{border-color:var(--gold);color:#121212;background:var(--gold2)}
+.chip input:focus-visible + span{outline:2px solid var(--gold2);outline-offset:2px}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.quick button{font-size:12px;font-weight:600;color:var(--muted);border:1px dashed var(--line2);border-radius:8px;padding:5px 10px}
+.quick button:hover{color:var(--gold2);border-color:var(--gold)}
+
+/* fields */
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.f{display:flex;flex-direction:column;gap:7px}
+.f[hidden]{display:none}
+.f.full{grid-column:1/-1}
+.f label{font-size:12.5px;font-weight:600;color:var(--muted);display:flex;gap:6px;align-items:center}
+.f label .req{color:var(--gold)}
+.box{position:relative;display:flex;align-items:center}
+.box .pre{position:absolute;left:14px;color:var(--dim);font-weight:600;pointer-events:none}
+.box .suf{position:absolute;right:14px;color:var(--dim);font-size:12px;pointer-events:none}
+input[type=text],input[type=email],input[type=tel],input[type=url],input[type=number],input[type=date],select,textarea{width:100%;background:#0d0d10;border:1px solid var(--line2);border-radius:11px;padding:13px 14px;font-size:15px;outline:none;transition:.15s}
+.box.money input{padding-left:28px;font-family:var(--mono);font-size:15px}
+input::placeholder,textarea::placeholder{color:#4c4a46}
+input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 4px rgba(201,162,74,.12)}
+.f.bad input,.f.bad select{border-color:var(--err)}
+.err{display:none;color:var(--err);font-size:12.5px;margin:-10px 0 18px}
+.err.on{display:block}
+textarea{min-height:92px;resize:vertical}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238e8a82' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+
+/* docs */
+.docs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.doc{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);cursor:pointer;transition:.15s}
+.doc input{appearance:none;flex:none;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--line2);display:grid;place-items:center;transition:.15s}
+.doc input:checked{background:var(--gold);border-color:var(--gold)}
+.doc input:checked::after{content:"";width:5px;height:10px;border:solid #111;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.doc span{font-size:13.5px;font-weight:500}
+.doc:has(input:checked){border-color:rgba(201,162,74,.5)}
+.doc[hidden]{display:none}
+
+/* nav */
+.nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 30px 26px;border-top:1px solid var(--line);background:rgba(0,0,0,.15)}
+.nav .kbd{font-size:12px;color:var(--dim)}
+.nav .kbd b{font-family:var(--mono);font-weight:500;border:1px solid var(--line2);border-radius:5px;padding:1px 6px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:12px;font-weight:700;font-size:14px;letter-spacing:.4px;transition:.18s}
+.btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+.btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#141210;box-shadow:0 10px 26px -10px rgba(201,162,74,.6)}
+.btn.gold:hover{transform:translateY(-1px);filter:brightness(1.05)}
+.btn.ghost{color:var(--muted);border:1px solid var(--line2)}
+.btn.ghost:hover{color:var(--text)}
+.btn[disabled]{opacity:.5;pointer-events:none}
+body.all .nav .back,body.all .nav .next,body.all .nav .kbd{display:none}
+body.all .nav .submit{display:inline-flex!important}
+body.all .rail,body.all .bar{display:none}
+
+/* ticket */
+.ticket{position:sticky;top:20px;background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.ticket .th{padding:18px 20px;border-bottom:1px dashed var(--line2);display:flex;justify-content:space-between;align-items:center}
+.ticket .th b{font-family:var(--serif);font-size:21px;font-weight:600}
+.ticket .th span{font-family:var(--mono);font-size:11px;color:var(--gold)}
+.ticket dl{padding:8px 20px 4px}
+.ticket .row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.ticket .row:last-child{border:0}
+.ticket dt{color:var(--muted)}
+.ticket dd{font-weight:600;text-align:right}
+.ticket dd.empty{color:var(--dim);font-weight:400}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px dashed var(--line2)}
+.metric{padding:14px 10px;text-align:center;border-right:1px solid var(--line)}
+.metric:last-child{border:0}
+.metric small{display:block;font-size:10px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase}
+.metric b{display:block;font-family:var(--mono);font-size:17px;margin-top:4px;color:var(--gold2)}
+.metric b.na{color:var(--dim)}
+.ticket .foot{padding:14px 20px;background:var(--panel2);font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:center}
+.ticket .foot svg{width:16px;height:16px;stroke:var(--gold);flex:none}
+.paste{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.paste summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);list-style:none;display:flex;align-items:center;gap:8px}
+.paste summary svg{width:15px;height:15px;stroke:var(--gold)}
+.paste textarea{margin-top:12px;font-family:var(--mono);font-size:12px;min-height:120px}
+.paste p{font-size:12px;color:var(--dim);margin-top:8px}
+.paste .btn{margin-top:10px;padding:10px 14px;font-size:12.5px}
+
+/* done */
+.done{display:none;padding:40px 30px}
+.done.on{display:block;animation:in .5s}
+.seal{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--goldbg);border:1px solid var(--gold);margin-bottom:18px}
+.seal svg{width:28px;height:28px;stroke:var(--gold2);fill:none;stroke-width:2}
+.done h2{font-family:var(--serif);font-size:40px;font-weight:600;line-height:1}
+.done .id{font-family:var(--mono);color:var(--gold2);margin:10px 0 18px;font-size:14px}
+.done p{color:var(--muted);max-width:520px}
+.sheet{margin-top:22px;background:#0d0d10;border:1px solid var(--line2);border-radius:14px;padding:18px;font-family:var(--mono);font-size:12.5px;white-space:pre-wrap;color:#d8d3c8;max-height:340px;overflow:auto}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--gold2);color:#111;font-weight:700;padding:10px 18px;border-radius:10px;opacity:0;transition:.25s;z-index:9;font-size:13px}
+.toast.on{opacity:1;transform:translateX(-50%)}
+
+.agents{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--dim);font-size:12.5px}
+.agents summary{cursor:pointer;color:var(--muted);font-weight:600}
+.agents div{margin-top:10px;max-width:760px}
+.agents code{font-family:var(--mono);color:var(--gold2);font-size:12px}
+.agents a{color:var(--gold2)}
+
+@media (max-width:980px){
+  .grid{grid-template-columns:1fr}
+  .side{order:-1}
+  .ticket{position:static}
+  .ticket dl,.ticket .foot{display:none}
+  .ticket.open dl,.ticket.open .foot{display:block}
+  .ticket .foot{display:none!important}
+}
+@media (max-width:720px){
+  .wrap{padding:0 16px}
+  header .pill{display:none}
+  .rail{grid-template-columns:repeat(4,1fr)}
+  .rail .t,.rail .s{display:none}
+  .rail button{justify-content:center;padding:10px}
+  .tiles,.tiles.four{grid-template-columns:1fr 1fr}
+  .fields,.docs{grid-template-columns:1fr}
+  .step{padding:24px 18px 4px}
+  .nav{padding:16px 18px 20px}
+  .nav .kbd{display:none}
+  .tile .k{display:none}
+  .ql .hint{display:none}
+}
+@media print{
+  body *{visibility:hidden} .sheet,.sheet *{visibility:visible}
+  .sheet{position:absolute;inset:0;max-height:none;border:0;color:#000;background:#fff}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-bridge" viewBox="0 0 32 32"><path d="M3 23h26M3 13c5 0 8 4 13 4s8-4 13-4M7 23v-7.5M12 23v-6M16 23v-6M20 23v-6M25 23v-7.5M3 9v14M29 9v14"/></symbol>
+    <symbol id="i-dscr" viewBox="0 0 32 32"><path d="M4 15 16 5l12 10M7 13v14h18V13"/><circle cx="16" cy="18" r="3"/><path d="M16 21v4M16 23h2"/></symbol>
+    <symbol id="i-construction" viewBox="0 0 32 32"><path d="M7 28V5M5 28h8M7 5h20M7 10l5-5M24 5v7M22 12h4v4h-4z"/><path d="M7 15h4M7 20h4"/></symbol>
+    <symbol id="i-fixflip" viewBox="0 0 32 32"><path d="M18 6l8 8-3 3-8-8zM16 11 5 22a2.1 2.1 0 0 0 3 3l11-11"/><path d="M20 4l2 2"/></symbol>
+    <symbol id="i-commercial" viewBox="0 0 32 32"><path d="M5 28V5h13v23M18 12h9v16M3 28h26M9 10h1M13 10h1M9 15h1M13 15h1M9 20h1M13 20h1M22 17h1M22 22h1"/></symbol>
+    <symbol id="i-business" viewBox="0 0 32 32"><rect x="4" y="10" width="24" height="17" rx="2"/><path d="M11 10V6h10v4M4 17h24M15 17v3h2v-3"/></symbol>
+    <symbol id="i-multifamily" viewBox="0 0 32 32"><path d="M4 28V11l8-5 8 5v17M20 15h8v13M2 28h28M9 13h6M9 18h6M9 23h6M23 19h2M23 24h2"/></symbol>
+    <symbol id="i-ctp" viewBox="0 0 32 32"><path d="M6 16a10 10 0 0 1 17-7M26 16a10 10 0 0 1-17 7M23 4v5h-5M9 28v-5h5"/></symbol>
+    <symbol id="i-other" viewBox="0 0 32 32"><path d="M16 4v8M16 20v8M4 16h8M20 16h8M8 8l3 3M21 21l3 3M24 8l-3 3M11 21l-3 3"/></symbol>
+    <symbol id="i-sfr" viewBox="0 0 32 32"><path d="M5 15 16 6l11 9M8 13v14h16V13M14 27v-7h4v7"/></symbol>
+    <symbol id="i-24" viewBox="0 0 32 32"><path d="M4 28V12l7-5 7 5v16M18 28V12l5-4 5 4v16M2 28h28M8 16h6M8 21h6M21 16h4M21 21h4"/></symbol>
+    <symbol id="i-mixed" viewBox="0 0 32 32"><path d="M5 28V8h22v20M3 28h26M5 18h22M9 12h3M15 12h3M21 12h2M9 23h5v5M18 22h5v3h-5z"/></symbol>
+    <symbol id="i-retail" viewBox="0 0 32 32"><path d="M4 12l2-6h20l2 6M4 12c0 2 2 3 4 3s4-1 4-3c0 2 2 3 4 3s4-1 4-3c0 2 2 3 4 3s4-1 4-3M6 15v13h20V15M12 28v-7h8v7"/></symbol>
+    <symbol id="i-office" viewBox="0 0 32 32"><path d="M8 28V4h16v24M4 28h24M12 8h2M18 8h2M12 13h2M18 13h2M12 18h2M18 18h2M14 28v-5h4v5"/></symbol>
+    <symbol id="i-industrial" viewBox="0 0 32 32"><path d="M4 28V14l7 4v-4l7 4v-4l7 4V6h3v22zM2 28h28M9 23h3M16 23h3"/></symbol>
+    <symbol id="i-land" viewBox="0 0 32 32"><path d="M3 25 12 13l6 8 4-5 7 9zM22 9a3 3 0 1 0 0-.1"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/></symbol>
+    <symbol id="i-stack" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5zM2 13l10 5 10-5M2 18l10 5 10-5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol>
+    <symbol id="i-badge" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.6-2 3-2s2.5.5 3 2M14 10h4M14 13h3"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+    <symbol id="i-paste" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3"/></symbol>
+  </defs>
+</svg>
+
+<header>
+  <div class="wrap">
+    <div class="brand"><b>DOL Capital Solutions</b><span>De Osu Legacy LLC · ISO Deal Desk</span></div>
+    <div class="pill"><i></i>Indication within 24 hours</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <div class="eyebrow">For ISOs &amp; brokers</div>
+      <h1>Submit a <em>deal.</em></h1>
+    </div>
+    <div class="meta">
+      <span><svg fill="none" stroke-width="2"><use href="#i-clock"/></svg>~90 seconds</span>
+      <span><svg fill="none" stroke-width="2"><use href="#i-stack"/></svg>4 steps</span>
+      <span><svg fill="none" stroke-width="2"><use href="#i-bolt"/></svg>Straight to lenders</span>
+    </div>
+  </section>
+
+  <nav class="rail" aria-label="Steps">
+    <button type="button" data-go="0" class="on"><span class="n"><b>1</b></span><span><span class="t">Product</span><br><span class="s">Pick the loan</span></span></button>
+    <button type="button" data-go="1"><span class="n"><b>2</b></span><span><span class="t">The Deal</span><br><span class="s">Asset &amp; numbers</span></span></button>
+    <button type="button" data-go="2"><span class="n"><b>3</b></span><span><span class="t">Borrower</span><br><span class="s">Sponsor &amp; you</span></span></button>
+    <button type="button" data-go="3"><span class="n"><b>4</b></span><span><span class="t">Package</span><br><span class="s">Docs &amp; send</span></span></button>
+  </nav>
+  <div class="bar"><i id="bar"></i></div>
+
+  <div class="grid">
+    <form class="card" id="deal" name="dol_deal_submission" novalidate autocomplete="on" aria-describedby="form-desc">
+      <p id="form-desc" class="sr">ISO deal submission form. Field names match deal-schema.json. Required: loan_type, loan_amount, borrower_name, iso_name, iso_email; property_type and property_state are required for real-estate loan types.</p>
+
+      <!-- STEP 1 -->
+      <fieldset class="step on" data-step="0" aria-label="Step 1: Product">
+        <div class="sh"><span class="tag">STEP 01</span><h2>Which loan?</h2></div>
+        <div class="q">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-target"/></svg></span>Financing product <span class="req">*</span><span class="hint">Tap one · or press 1–9</span></div>
+          <div class="tiles" role="radiogroup" aria-label="Financing product">
+            <label class="tile"><input type="radio" name="loan_type" value="bridge" required><span class="in"><svg><use href="#i-bridge"/></svg><span><b>Bridge</b><small>Short-term, asset-backed</small></span></span><span class="k">1</span></label>
+            <label class="tile"><input type="radio" name="loan_type" value="dscr"><span class="in"><svg><use href="#i-dscr"/></svg><span><b>DSCR / Rental</b><small>Qualify on rent</small></span></span><span class="k">2</span></label>
+            <label class="tile"><input type="radio" name="loan_type" value="construction"><span class="in"><svg><use href="#i-construction"/></svg><span><b>Construction</b><small>Ground-up or gut rehab</small></span></span><span class="k">3</span></label>
+            <label class="tile"><input type="radio" name="loan_type" value="fix_flip"><span class="in"><svg><use href="#i-fixflip"/></svg><span><b>Fix &amp; Flip</b><small>Rehab to resale</small></span></span><span class="k">4</span></label>
+            <label class="tile"><input type="radio" name="loan_type" value="commercial"><span class="in"><svg><use href="#i-commercial"/></svg><span><b>Commercial RE</b><small>Office, retail, industrial</small></span></span><span class="k">5</span></label>
+            <label class="tile"><input type="radio" name="loan_type" value="business_capital"><span class="in"><svg><use href="#i-business"/></svg><span><b>Business Capital</b><small>WC, equipment, ABL</small></span></span><span class="k">6</span></label>
+            <label class="tile"><input type="radio" name="loan_type" value="multifamily"><span class="in"><svg><use href="#i-multifamily"/></svg><span><b>Multifamily</b><small>5+ units</small></span></span><span class="k">7</span></label>
+            <label class="tile"><input type="radio" name="loan_type" value="const_to_perm"><span class="in"><svg><use href="#i-ctp"/></svg><span><b>Const-to-Perm</b><small>Build, then term out</small></span></span><span class="k">8</span></label>
+            <label class="tile"><input type="radio" name="loan_type" value="other"><span class="in"><svg><use href="#i-other"/></svg><span><b>Other / Unsure</b><small>We'll route it</small></span></span><span class="k">9</span></label>
+          </div>
+        </div>
+        <div class="err" data-err="loan_type">Pick a product to continue.</div>
+      </fieldset>
+
+      <!-- STEP 2 -->
+      <fieldset class="step" data-step="1" aria-label="Step 2: The Deal">
+        <div class="sh"><span class="tag">STEP 02</span><h2>The deal.</h2></div>
+
+        <div class="q">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-target"/></svg></span>Purpose</div>
+          <div class="chips" data-show="re">
+            <label class="chip"><input type="radio" name="purpose" value="purchase"><span>Purchase</span></label>
+            <label class="chip"><input type="radio" name="purpose" value="refinance"><span>Refinance</span></label>
+            <label class="chip"><input type="radio" name="purpose" value="cash_out_refi"><span>Cash-out refi</span></label>
+            <label class="chip"><input type="radio" name="purpose" value="construction_draw"><span>New build</span></label>
+          </div>
+          <div class="chips" data-show="business_capital">
+            <label class="chip"><input type="radio" name="purpose" value="working_capital"><span>Working capital</span></label>
+            <label class="chip"><input type="radio" name="purpose" value="equipment"><span>Equipment</span></label>
+            <label class="chip"><input type="radio" name="purpose" value="abl"><span>Asset-based line</span></label>
+            <label class="chip"><input type="radio" name="purpose" value="acquisition"><span>Acquisition</span></label>
+            <label class="chip"><input type="radio" name="purpose" value="refinance_debt"><span>Refi debt</span></label>
+          </div>
+        </div>
+
+        <div class="q" data-show="re">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-stack"/></svg></span>Asset <span class="req">*</span></div>
+          <div class="tiles four" role="radiogroup" aria-label="Property type">
+            <label class="tile"><input type="radio" name="property_type" value="sfr"><span class="in"><svg><use href="#i-sfr"/></svg><b>SFR</b></span></label>
+            <label class="tile"><input type="radio" name="property_type" value="2_4_unit"><span class="in"><svg><use href="#i-24"/></svg><b>2–4 Unit</b></span></label>
+            <label class="tile"><input type="radio" name="property_type" value="multifamily_5plus"><span class="in"><svg><use href="#i-multifamily"/></svg><b>5+ Units</b></span></label>
+            <label class="tile"><input type="radio" name="property_type" value="mixed_use"><span class="in"><svg><use href="#i-mixed"/></svg><b>Mixed-Use</b></span></label>
+            <label class="tile"><input type="radio" name="property_type" value="retail"><span class="in"><svg><use href="#i-retail"/></svg><b>Retail</b></span></label>
+            <label class="tile"><input type="radio" name="property_type" value="office"><span class="in"><svg><use href="#i-office"/></svg><b>Office</b></span></label>
+            <label class="tile"><input type="radio" name="property_type" value="industrial"><span class="in"><svg><use href="#i-industrial"/></svg><b>Industrial</b></span></label>
+            <label class="tile"><input type="radio" name="property_type" value="land"><span class="in"><svg><use href="#i-land"/></svg><b>Land</b></span></label>
+          </div>
+        </div>
+        <div class="err" data-err="property_type">Pick the asset type.</div>
+
+        <div class="q">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-cash"/></svg></span>Numbers<span class="hint">Ratios calculate live →</span></div>
+          <div class="fields">
+            <div class="f full">
+              <label for="loan_amount">Loan amount requested <span class="req">*</span></label>
+              <div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="loan_amount" name="loan_amount" data-money placeholder="1,250,000" required></div>
+              <div class="quick" data-target="loan_amount"><button type="button" data-v="250000">$250K</button><button type="button" data-v="500000">$500K</button><button type="button" data-v="1000000">$1M</button><button type="button" data-v="2500000">$2.5M</button><button type="button" data-v="5000000">$5M</button><button type="button" data-v="10000000">$10M</button></div>
+            </div>
+            <div class="f" data-show="re"><label for="value">Purchase price / as-is value</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="value" name="value" data-money placeholder="1,800,000"></div></div>
+            <div class="f" data-show="bridge fix_flip construction const_to_perm"><label for="rehab_budget">Rehab / construction budget</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="rehab_budget" name="rehab_budget" data-money placeholder="400,000"></div></div>
+            <div class="f" data-show="bridge fix_flip construction const_to_perm"><label for="arv">After-repair value (ARV)</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="arv" name="arv" data-money placeholder="2,600,000"></div></div>
+            <div class="f" data-show="dscr multifamily const_to_perm"><label for="monthly_rent">Gross monthly rent</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="monthly_rent" name="monthly_rent" data-money placeholder="14,500"></div></div>
+            <div class="f" data-show="commercial multifamily"><label for="noi">Annual NOI</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="noi" name="noi" data-money placeholder="210,000"></div></div>
+            <div class="f" data-show="dscr multifamily commercial"><label for="units">Units / tenants</label><input type="number" min="1" id="units" name="units" placeholder="12"></div>
+            <div class="f" data-show="business_capital"><label for="annual_revenue">Annual revenue</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="annual_revenue" name="annual_revenue" data-money placeholder="3,400,000"></div></div>
+            <div class="f" data-show="business_capital"><label for="time_in_business">Years in business</label><input type="number" min="0" step="0.5" id="time_in_business" name="time_in_business" placeholder="4"></div>
+            <div class="f full" data-show="business_capital"><label for="industry">Industry</label><input type="text" id="industry" name="industry" placeholder="Logistics, healthcare, restaurants…"></div>
+          </div>
+        </div>
+        <div class="err" data-err="loan_amount">Enter the loan amount.</div>
+
+        <div class="q">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-pin"/></svg></span>Location</div>
+          <div class="fields">
+            <div class="f full" data-show="re"><label for="property_address">Property address</label><input type="text" id="property_address" name="property_address" autocomplete="street-address" placeholder="123 Atlantic Ave"></div>
+            <div class="f"><label for="property_city">City</label><input type="text" id="property_city" name="property_city" autocomplete="address-level2" placeholder="Brooklyn"></div>
+            <div class="f"><label for="property_state">State <span class="req" data-show="re">*</span></label>
+              <select id="property_state" name="property_state" autocomplete="address-level1"><option value="">Select</option></select></div>
+          </div>
+        </div>
+        <div class="err" data-err="property_state">Pick the state.</div>
+
+        <div class="q">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-clock"/></svg></span>Needs to close</div>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="close_timeline" value="asap"><span>⚡ ASAP</span></label>
+            <label class="chip"><input type="radio" name="close_timeline" value="30_days"><span>30 days</span></label>
+            <label class="chip"><input type="radio" name="close_timeline" value="60_days"><span>60 days</span></label>
+            <label class="chip"><input type="radio" name="close_timeline" value="90_plus_days"><span>90+ days</span></label>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- STEP 3 -->
+      <fieldset class="step" data-step="2" aria-label="Step 3: Borrower and ISO">
+        <div class="sh"><span class="tag">STEP 03</span><h2>Borrower &amp; you.</h2></div>
+
+        <div class="q">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-user"/></svg></span>Borrower</div>
+          <div class="fields">
+            <div class="f full"><label for="borrower_name">Borrower / entity name <span class="req">*</span></label><input type="text" id="borrower_name" name="borrower_name" placeholder="Atlantic Holdings LLC"></div>
+          </div>
+        </div>
+        <div class="err" data-err="borrower_name">Add the borrower or entity name.</div>
+
+        <div class="q">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-gauge"/></svg></span>Credit (mid-score)</div>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="fico" value="lt_620"><span>&lt; 620</span></label>
+            <label class="chip"><input type="radio" name="fico" value="620_679"><span>620–679</span></label>
+            <label class="chip"><input type="radio" name="fico" value="680_719"><span>680–719</span></label>
+            <label class="chip"><input type="radio" name="fico" value="720_759"><span>720–759</span></label>
+            <label class="chip"><input type="radio" name="fico" value="760_plus"><span>760+</span></label>
+          </div>
+        </div>
+
+        <div class="q" data-show="re">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-stack"/></svg></span>Track record<span class="hint">Similar deals, last 3 yrs</span></div>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="experience" value="0"><span>First deal</span></label>
+            <label class="chip"><input type="radio" name="experience" value="1_2"><span>1–2</span></label>
+            <label class="chip"><input type="radio" name="experience" value="3_9"><span>3–9</span></label>
+            <label class="chip"><input type="radio" name="experience" value="10_plus"><span>10+</span></label>
+          </div>
+        </div>
+
+        <div class="q">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-badge"/></svg></span>You (ISO)<span class="hint">Saved on this device for next time</span></div>
+          <div class="fields">
+            <div class="f"><label for="iso_name">Your name <span class="req">*</span></label><input type="text" id="iso_name" name="iso_name" autocomplete="name" data-remember></div>
+            <div class="f"><label for="iso_company">Shop / company</label><input type="text" id="iso_company" name="iso_company" autocomplete="organization" data-remember></div>
+            <div class="f"><label for="iso_email">Email <span class="req">*</span></label><input type="email" id="iso_email" name="iso_email" autocomplete="email" data-remember></div>
+            <div class="f"><label for="iso_phone">Phone</label><input type="tel" id="iso_phone" name="iso_phone" autocomplete="tel" data-remember></div>
+          </div>
+        </div>
+        <div class="err" data-err="iso">Add your name and a valid email so we can send the indication.</div>
+      </fieldset>
+
+      <!-- STEP 4 -->
+      <fieldset class="step" data-step="3" aria-label="Step 4: Package">
+        <div class="sh"><span class="tag">STEP 04</span><h2>Package it.</h2></div>
+
+        <div class="q">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-file"/></svg></span>What's ready?<span class="hint">Tick what you have</span></div>
+          <div class="docs">
+            <label class="doc"><input type="checkbox" name="docs_ready" value="term_sheet_or_loi"><span>Term sheet / LOI</span></label>
+            <label class="doc" data-show="re"><input type="checkbox" name="docs_ready" value="purchase_contract"><span>Purchase contract</span></label>
+            <label class="doc" data-show="re"><input type="checkbox" name="docs_ready" value="appraisal_or_bpo"><span>Appraisal / BPO</span></label>
+            <label class="doc" data-show="bridge fix_flip construction const_to_perm"><input type="checkbox" name="docs_ready" value="budget_scope"><span>Budget &amp; scope of work</span></label>
+            <label class="doc" data-show="construction const_to_perm"><input type="checkbox" name="docs_ready" value="plans_permits"><span>Plans &amp; permits</span></label>
+            <label class="doc" data-show="dscr multifamily commercial const_to_perm"><input type="checkbox" name="docs_ready" value="rent_roll"><span>Rent roll / leases</span></label>
+            <label class="doc" data-show="commercial multifamily"><input type="checkbox" name="docs_ready" value="t12"><span>T-12 operating statement</span></label>
+            <label class="doc" data-show="re"><input type="checkbox" name="docs_ready" value="track_record"><span>Sponsor REO / track record</span></label>
+            <label class="doc" data-show="business_capital"><input type="checkbox" name="docs_ready" value="bank_statements"><span>Bank statements</span></label>
+            <label class="doc" data-show="business_capital"><input type="checkbox" name="docs_ready" value="financials"><span>P&amp;L / tax returns</span></label>
+            <label class="doc" data-show="business_capital"><input type="checkbox" name="docs_ready" value="ar_aging"><span>A/R aging</span></label>
+            <label class="doc"><input type="checkbox" name="docs_ready" value="entity_docs"><span>Entity docs</span></label>
+          </div>
+        </div>
+
+        <div class="q">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-link"/></svg></span>Deal folder</div>
+          <div class="fields">
+            <div class="f full"><label for="docs_link">Drive / Dropbox / DocSend link</label><input type="url" id="docs_link" name="docs_link" placeholder="https://drive.google.com/…"></div>
+            <div class="f full"><label for="notes">Anything lenders should know?</label><textarea id="notes" name="notes" placeholder="Exit strategy, deadlines, sticking points…"></textarea></div>
+          </div>
+        </div>
+        <div class="err" data-err="submit">Couldn't send. Your deal sheet is below; email it to contact@dolcapsolutions.com.</div>
+      </fieldset>
+
+      <section class="done" id="done" aria-live="polite">
+        <div class="seal"><svg><use href="#i-check"/></svg></div>
+        <h2>Deal received.</h2>
+        <div class="id" id="dealId"></div>
+        <p>You'll hear back with an indication within 24 hours. Copy the deal sheet below for your records.</p>
+        <div class="sheet" id="sheet"></div>
+        <div class="actions">
+          <button type="button" class="btn gold" id="copySheet"><svg><use href="#i-paste"/></svg>Copy deal sheet</button>
+          <button type="button" class="btn ghost" onclick="window.print()">Print / PDF</button>
+          <button type="button" class="btn ghost" id="another">Submit another deal</button>
+        </div>
+      </section>
+
+      <div class="nav" id="nav">
+        <button type="button" class="btn ghost back" id="back"><svg><use href="#i-back"/></svg>Back</button>
+        <span class="kbd"><b>Enter</b> to continue</span>
+        <button type="button" class="btn gold next" id="next">Continue<svg><use href="#i-arrow"/></svg></button>
+        <button type="submit" class="btn gold submit" id="submit" style="display:none">Send to desk<svg><use href="#i-arrow"/></svg></button>
+      </div>
+    </form>
+
+    <aside class="side">
+      <div class="ticket" id="ticket" aria-live="polite">
+        <div class="th"><b>Deal ticket</b><span id="tId">DRAFT</span></div>
+        <dl id="tRows"></dl>
+        <div class="metrics">
+          <div class="metric"><small>LTV</small><b id="mLtv" class="na">—</b></div>
+          <div class="metric"><small id="mLtcL">LTC</small><b id="mLtc" class="na">—</b></div>
+          <div class="metric"><small id="mDscrL">DSCR*</small><b id="mDscr" class="na">—</b></div>
+        </div>
+        <div class="foot"><svg fill="none" stroke-width="2"><use href="#i-bolt"/></svg><span>*Estimate at 8% interest-only. Lenders re-underwrite.</span></div>
+      </div>
+
+      <details class="paste">
+        <summary><svg fill="none" stroke-width="2"><use href="#i-paste"/></svg>Paste a deal to autofill</summary>
+        <textarea id="pasteBox" aria-label="Paste deal details" placeholder='Loan type: bridge
+Loan amount: 1,250,000
+Value: 1,800,000
+State: NY
+Borrower: Atlantic Holdings LLC
+
+…or paste JSON using the field names'></textarea>
+        <p>Works with "Label: value" lines or JSON. Check the tiles after.</p>
+        <button type="button" class="btn ghost" id="pasteGo">Autofill</button>
+      </details>
+    </aside>
+  </div>
+
+  <details class="agents" id="for-ai-agents">
+    <summary>Submitting with an AI agent?</summary>
+    <div>
+      <p>Field definitions: <a href="deal-schema.json">deal-schema.json</a> · Instructions: <a href="llms.txt">llms.txt</a>.</p>
+      <p>Show every field on one page: <code>?mode=all</code>. Prefill with query parameters using the field names, e.g. <code>?loan_type=bridge&amp;loan_amount=1250000&amp;value=1800000&amp;property_type=sfr&amp;property_state=NY</code>. In-page: <code>window.DOLIntake.fill({...})</code>, then <code>window.DOLIntake.submit()</code>. Read the current payload with <code>window.DOLIntake.getDeal()</code>.</p>
+    </div>
+  </details>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  // ---- CONFIG: change where submissions go ----
+  const CONFIG = {
+    contactEmail: 'contact@dolcapsolutions.com',
+    // FormSubmit relays JSON to the inbox above (first submission sends a one-time activation email).
+    // Swap for a Formspree / Make / Zapier / Apps Script webhook URL any time.
+    endpoint: 'https://formsubmit.co/ajax/contact@dolcapsolutions.com'
+  };
+
+  const RE_TYPES = ['bridge','dscr','construction','fix_flip','commercial','multifamily','const_to_perm','other'];
+  const LABELS = {
+    loan_type:{bridge:'Bridge',dscr:'DSCR / Rental',construction:'Construction',fix_flip:'Fix & Flip',commercial:'Commercial RE',business_capital:'Business Capital',multifamily:'Multifamily',const_to_perm:'Const-to-Perm',other:'Other / Unsure'},
+    purpose:{purchase:'Purchase',refinance:'Refinance',cash_out_refi:'Cash-out refi',construction_draw:'New build',working_capital:'Working capital',equipment:'Equipment',abl:'Asset-based line',acquisition:'Acquisition',refinance_debt:'Refi debt'},
+    property_type:{sfr:'SFR','2_4_unit':'2–4 Unit',multifamily_5plus:'5+ Units',mixed_use:'Mixed-Use',retail:'Retail',office:'Office',industrial:'Industrial',land:'Land'},
+    close_timeline:{asap:'ASAP','30_days':'30 days','60_days':'60 days','90_plus_days':'90+ days'},
+    fico:{lt_620:'< 620','620_679':'620–679','680_719':'680–719','720_759':'720–759','760_plus':'760+'},
+    experience:{'0':'First deal','1_2':'1–2 deals','3_9':'3–9 deals','10_plus':'10+ deals'}
+  };
+  const STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
+
+  const $ = (s, r=document) => r.querySelector(s);
+  const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+  const form = $('#deal');
+  const steps = $$('.step');
+  const railBtns = $$('.rail button');
+  let cur = 0, sent = false;
+  const allMode = new URLSearchParams(location.search).get('mode') === 'all';
+  if (allMode) document.body.classList.add('all');
+
+  const sel = $('#property_state');
+  STATES.forEach(s => sel.add(new Option(s, s)));
+
+  // ---- helpers ----
+  const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.]/g,'')); return isNaN(n) ? null : n; };
+  const fmt$ = n => n == null ? '' : '$' + Math.round(n).toLocaleString('en-US');
+  const short$ = n => n == null ? '' : n >= 1e6 ? '$' + (n/1e6).toFixed(n % 1e6 ? 2 : 0).replace(/\.?0+$/,'') + 'M' : n >= 1e3 ? '$' + Math.round(n/1e3) + 'K' : '$' + n;
+  const val = name => { const els = form.elements[name]; if (!els) return ''; if (els instanceof RadioNodeList) { const c = [...els].filter(e=>e.checked); return els[0]?.type === 'checkbox' ? c.map(e=>e.value) : (c[0]?.value || ''); } return els.type === 'checkbox' ? (els.checked ? [els.value] : []) : els.value.trim(); };
+  const lbl = (k, v) => (LABELS[k] && LABELS[k][v]) || v;
+  const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'), 1800); };
+
+  // ---- money formatting ----
+  $$('[data-money]').forEach(i => i.addEventListener('input', () => {
+    const n = num(i.value); const pos = i.value.length - i.selectionStart;
+    i.value = n == null ? '' : Math.round(n).toLocaleString('en-US');
+    const p = Math.max(0, i.value.length - pos); i.setSelectionRange(p, p);
+  }));
+  $$('.quick').forEach(q => q.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const inp = document.getElementById(q.dataset.target);
+    inp.value = Number(b.dataset.v).toLocaleString('en-US'); inp.dispatchEvent(new Event('input', {bubbles:true}));
+  }));
+
+  // ---- conditional visibility ----
+  function applyShow() {
+    const lt = val('loan_type');
+    const isRE = !lt || RE_TYPES.includes(lt);
+    $$('[data-show]').forEach(el => {
+      const keys = el.dataset.show.split(' ');
+      const on = keys.some(k => k === lt || (k === 're' && isRE) || (k === 'business_capital' && lt === 'business_capital'));
+      el.hidden = !on;
+      if (!on) $$('input,select,textarea', el).forEach(i => { if (i.type === 'radio' || i.type === 'checkbox') i.checked = false; });
+    });
+    // purpose chips: keep only one visible group
+  }
+
+  // ---- ticket ----
+  function metrics() {
+    const amt = num(val('loan_amount')), v = num(val('value')), reh = num(val('rehab_budget')), arv = num(val('arv'));
+    const rent = num(val('monthly_rent')), noi = num(val('noi'));
+    const pay = amt ? amt * 0.08 : null; // annual IO @8%
+    const out = {
+      ltv: amt && v ? amt / v : null,
+      ltc: amt && (v || reh) && reh ? amt / ((v||0) + reh) : null,
+      arv_ltv: amt && arv ? amt / arv : null,
+      dscr: pay ? (noi ? noi / pay : rent ? (rent * 12) / pay : null) : null
+    };
+    return out;
+  }
+  function renderTicket() {
+    const lt = val('loan_type');
+    const loc = [val('property_city'), val('property_state')].filter(Boolean).join(', ');
+    const rows = [
+      ['Product', lbl('loan_type', lt)],
+      ['Purpose', lbl('purpose', val('purpose'))],
+      ...(lt === 'business_capital' ? [['Revenue', fmt$(num(val('annual_revenue')))], ['Industry', val('industry')]] : [['Asset', lbl('property_type', val('property_type'))]]),
+      ['Location', loc],
+      ['Loan', fmt$(num(val('loan_amount')))],
+      ['Value', fmt$(num(val('value')))],
+      ['Close', lbl('close_timeline', val('close_timeline'))],
+      ['Credit', lbl('fico', val('fico'))],
+      ['Borrower', val('borrower_name')]
+    ];
+    $('#tRows').innerHTML = rows.map(([k, v]) => `<div class="row"><dt>${k}</dt><dd class="${v ? '' : 'empty'}">${v ? esc(v) : '—'}</dd></div>`).join('');
+    const m = metrics();
+    const pct = x => x == null ? '—' : (x * 100).toFixed(1) + '%';
+    const setM = (id, txt) => { const el = $(id); el.textContent = txt; el.classList.toggle('na', txt === '—'); };
+    setM('#mLtv', pct(m.ltv));
+    if (m.ltc != null) { $('#mLtcL').textContent = 'LTC'; setM('#mLtc', pct(m.ltc)); }
+    else if (m.arv_ltv != null) { $('#mLtcL').textContent = 'ARV-LTV'; setM('#mLtc', pct(m.arv_ltv)); }
+    else { $('#mLtcL').textContent = 'LTC'; setM('#mLtc', '—'); }
+    if (m.dscr == null && m.ltc != null && m.arv_ltv != null) { $('#mDscrL').textContent = 'ARV-LTV'; setM('#mDscr', pct(m.arv_ltv)); }
+    else { $('#mDscrL').textContent = 'DSCR*'; setM('#mDscr', m.dscr == null ? '—' : m.dscr.toFixed(2) + 'x'); }
+  }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+  // ---- steps ----
+  function go(i, force) {
+    if (allMode) return;
+    if (!force && i > cur) { for (let s = cur; s < i; s++) if (!check(s)) { show(s); return; } }
+    show(i);
+  }
+  function show(i) {
+    cur = Math.max(0, Math.min(3, i));
+    steps.forEach((s, k) => s.classList.toggle('on', k === cur));
+    railBtns.forEach((b, k) => { b.classList.toggle('on', k === cur); b.classList.toggle('done', k < cur); });
+    $('#bar').style.width = ((cur + 1) * 25) + '%';
+    $('#back').style.visibility = cur ? 'visible' : 'hidden';
+    $('#next').style.display = cur === 3 ? 'none' : '';
+    $('#submit').style.display = cur === 3 ? '' : 'none';
+    const first = steps[cur].querySelector('input:not([type=radio]):not([type=checkbox])');
+    if (cur && first && matchMedia('(min-width:721px)').matches && !first.closest('[hidden]')) setTimeout(()=>first.focus({preventScroll:true}), 250);
+    $('.rail').scrollIntoView({behavior:'smooth', block:'start'});
+  }
+  function err(key, on) { const e = $(`[data-err="${key}"]`); if (e) e.classList.toggle('on', on); }
+  function check(s) {
+    let ok = true;
+    const lt = val('loan_type');
+    const isRE = lt && RE_TYPES.includes(lt) && lt !== 'other';
+    if (s === 0) { ok = !!lt; err('loan_type', !ok); }
+    if (s === 1) {
+      const a = !!num(val('loan_amount')); err('loan_amount', !a);
+      const p = !isRE || !!val('property_type'); err('property_type', !p);
+      const st = !isRE || !!val('property_state'); err('property_state', !st);
+      $('#loan_amount').closest('.f').classList.toggle('bad', !a);
+      $('#property_state').closest('.f').classList.toggle('bad', !st);
+      ok = a && p && st;
+    }
+    if (s === 2) {
+      const b = !!val('borrower_name'); err('borrower_name', !b);
+      $('#borrower_name').closest('.f').classList.toggle('bad', !b);
+      const em = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val('iso_email'));
+      const i = !!val('iso_name') && em; err('iso', !i);
+      $('#iso_name').closest('.f').classList.toggle('bad', !val('iso_name'));
+      $('#iso_email').closest('.f').classList.toggle('bad', !em);
+      ok = b && i;
+    }
+    return ok;
+  }
+  railBtns.forEach(b => b.addEventListener('click', () => go(+b.dataset.go)));
+  $('#next').addEventListener('click', () => go(cur + 1));
+  $('#back').addEventListener('click', () => go(cur - 1, true));
+
+  // ---- events ----
+  form.addEventListener('input', () => { renderTicket(); });
+  form.addEventListener('change', e => {
+    if (e.target.name === 'loan_type') { applyShow(); err('loan_type', false); if (!allMode && e.isTrusted) setTimeout(() => go(1), 260); }
+    if (e.target.dataset.remember !== undefined) try { localStorage.setItem('dol_' + e.target.name, e.target.value); } catch (_) {}
+    renderTicket();
+  });
+  document.addEventListener('keydown', e => {
+    if (sent || allMode) return;
+    const tag = e.target.tagName;
+    if (cur === 0 && /^[1-9]$/.test(e.key) && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+      const r = $$('input[name=loan_type]')[+e.key - 1]; if (r) { r.checked = true; r.dispatchEvent(new Event('change', {bubbles:true})); setTimeout(() => go(1), 260); }
+    }
+    if (e.key === 'Enter' && tag !== 'TEXTAREA' && tag !== 'BUTTON' && !e.target.closest('.paste')) {
+      e.preventDefault(); if (cur < 3) go(cur + 1); else form.requestSubmit();
+    }
+  });
+
+  // remember ISO
+  $$('[data-remember]').forEach(i => { try { const v = localStorage.getItem('dol_' + i.name); if (v) i.value = v; } catch (_) {} });
+
+  // ---- payload ----
+  function getDeal() {
+    const fields = ['loan_type','purpose','property_type','loan_amount','value','rehab_budget','arv','monthly_rent','noi','units','annual_revenue','time_in_business','industry','property_address','property_city','property_state','close_timeline','borrower_name','fico','experience','iso_name','iso_company','iso_email','iso_phone','docs_ready','docs_link','notes'];
+    const money = ['loan_amount','value','rehab_budget','arv','monthly_rent','noi','annual_revenue'];
+    const d = {};
+    fields.forEach(f => { let v = val(f); if (money.includes(f) || f === 'units' || f === 'time_in_business') v = num(v); if (v !== '' && v != null && !(Array.isArray(v) && !v.length)) d[f] = v; });
+    const m = metrics();
+    d.calculated = Object.fromEntries(Object.entries(m).filter(([,v]) => v != null).map(([k,v]) => [k, +v.toFixed(3)]));
+    return d;
+  }
+  function sheetText(d, id) {
+    const L = [];
+    const line = (k, v) => { if (v !== undefined && v !== null && v !== '') L.push((k + ':').padEnd(16) + v); };
+    L.push('DOL CAPITAL SOLUTIONS — DEAL SHEET', id + ' · ' + new Date().toLocaleString('en-US'), '─'.repeat(44));
+    line('Product', lbl('loan_type', d.loan_type)); line('Purpose', lbl('purpose', d.purpose));
+    line('Asset', lbl('property_type', d.property_type));
+    line('Location', [d.property_address, d.property_city, d.property_state].filter(Boolean).join(', '));
+    line('Loan amount', fmt$(d.loan_amount)); line('Value', fmt$(d.value)); line('Rehab budget', fmt$(d.rehab_budget));
+    line('ARV', fmt$(d.arv)); line('Monthly rent', fmt$(d.monthly_rent)); line('NOI', fmt$(d.noi)); line('Units', d.units);
+    line('Revenue', fmt$(d.annual_revenue)); line('Yrs in biz', d.time_in_business); line('Industry', d.industry);
+    const c = d.calculated || {};
+    line('LTV', c.ltv != null ? (c.ltv*100).toFixed(1)+'%' : ''); line('LTC', c.ltc != null ? (c.ltc*100).toFixed(1)+'%' : '');
+    line('ARV-LTV', c.arv_ltv != null ? (c.arv_ltv*100).toFixed(1)+'%' : ''); line('DSCR (est)', c.dscr != null ? c.dscr.toFixed(2)+'x @8% IO' : '');
+    line('Close', lbl('close_timeline', d.close_timeline));
+    L.push('─'.repeat(44));
+    line('Borrower', d.borrower_name); line('Credit', lbl('fico', d.fico)); line('Experience', lbl('experience', d.experience));
+    line('Docs ready', (d.docs_ready || []).join(', ')); line('Deal folder', d.docs_link);
+    if (d.notes) { L.push('Notes:'); L.push(d.notes); }
+    L.push('─'.repeat(44));
+    line('ISO', [d.iso_name, d.iso_company].filter(Boolean).join(' · ')); line('ISO contact', [d.iso_email, d.iso_phone].filter(Boolean).join(' · '));
+    return L.join('\n');
+  }
+  const newId = () => { const t = new Date(); const p = n => String(n).padStart(2,'0'); return 'DOL-' + String(t.getFullYear()).slice(2) + p(t.getMonth()+1) + p(t.getDate()) + '-' + Math.random().toString(36).slice(2,6).toUpperCase(); };
+
+  // ---- submit ----
+  async function submit() {
+    for (let s = 0; s < 3; s++) if (!check(s)) { show(s); return {ok:false, error:'validation', step:s}; }
+    const d = getDeal(); const id = newId(); d.deal_id = id; d.submitted_at = new Date().toISOString();
+    const text = sheetText(d, id);
+    const btn = $('#submit'); btn.disabled = true; btn.firstChild.textContent = 'Sending… ';
+    let ok = false;
+    try {
+      const r = await fetch(CONFIG.endpoint, {method:'POST', headers:{'Content-Type':'application/json', Accept:'application/json'},
+        body: JSON.stringify({ _subject: `New deal ${id}: ${lbl('loan_type', d.loan_type)} · ${short$(d.loan_amount)}${d.property_state ? ' · ' + d.property_state : ''}`, _template:'box', _captcha:'false', _replyto:d.iso_email, deal_sheet:text, deal_json:JSON.stringify(d) })});
+      ok = r.ok;
+    } catch (_) { ok = false; }
+    btn.disabled = false; btn.firstChild.textContent = 'Send to desk';
+    sent = true;
+    $('#dealId').textContent = id; $('#tId').textContent = id;
+    $('#sheet').textContent = text;
+    if (!ok) {
+      $('#done h2').textContent = 'Almost there.';
+      $('#done p').innerHTML = `We couldn't reach the desk automatically. <a style="color:var(--gold2)" href="mailto:${CONFIG.contactEmail}?subject=${encodeURIComponent('New deal ' + id)}&body=${encodeURIComponent(text)}">Email this deal sheet</a> to ${CONFIG.contactEmail}.`;
+    }
+    steps.forEach(s => s.classList.remove('on')); document.body.classList.remove('all');
+    $('#nav').style.display = 'none'; $('#done').classList.add('on');
+    railBtns.forEach(b => { b.classList.remove('on'); b.classList.add('done'); }); $('#bar').style.width = '100%';
+    $('#done').scrollIntoView({behavior:'smooth', block:'start'});
+    return {ok, deal_id:id, deal:d};
+  }
+  form.addEventListener('submit', e => { e.preventDefault(); submit(); });
+  $('#copySheet').addEventListener('click', () => { navigator.clipboard.writeText($('#sheet').textContent).then(() => toast('Deal sheet copied')); });
+  $('#another').addEventListener('click', () => {
+    const keep = {}; $$('[data-remember]').forEach(i => keep[i.name] = i.value);
+    form.reset(); Object.entries(keep).forEach(([k, v]) => form.elements[k].value = v);
+    sent = false; $('#done').classList.remove('on'); $('#nav').style.display = ''; $('#tId').textContent = 'DRAFT';
+    $('#done h2').textContent = 'Deal received.';
+    if (allMode) document.body.classList.add('all');
+    applyShow(); renderTicket(); show(0);
+  });
+
+  // ---- fill (agents, URL params, paste) ----
+  const ALIASES = {
+    loan_type:['loan type','product','type','loan product','financing product'], purpose:['purpose','use of funds','loan purpose'],
+    property_type:['property type','asset','asset type','property'], loan_amount:['loan amount','amount','loan','request','loan request'],
+    value:['value','purchase price','price','as-is value','as is value'], rehab_budget:['rehab','rehab budget','construction budget','budget'],
+    arv:['arv','after repair value'], monthly_rent:['rent','monthly rent','gross rent'], noi:['noi','net operating income'],
+    units:['units','unit count'], annual_revenue:['revenue','annual revenue','sales'], time_in_business:['time in business','years in business','tib'],
+    industry:['industry'], property_address:['address','property address','street'], property_city:['city'], property_state:['state'],
+    close_timeline:['close','closing','timeline','close by'], borrower_name:['borrower','borrower name','entity','sponsor'],
+    fico:['fico','credit','credit score'], experience:['experience','track record','deals'], iso_name:['iso','iso name','broker','your name'],
+    iso_company:['company','iso company','shop'], iso_email:['email','iso email'], iso_phone:['phone','iso phone'],
+    docs_link:['docs','docs link','folder','link'], notes:['notes','comments']
+  };
+  function normChoice(name, raw) {
+    const els = $$(`input[name="${name}"]`); if (!els.length) return raw;
+    const r = String(raw).toLowerCase().trim();
+    const k = r.replace(/[^a-z0-9]+/g,'_');
+    let hit = els.find(e => e.value === k || e.value === r);
+    if (!hit) hit = els.find(e => (LABELS[name]?.[e.value] || '').toLowerCase() === r);
+    if (!hit) hit = els.find(e => { const l = (LABELS[name]?.[e.value] || '').toLowerCase(); return l && (l.includes(r) || r.includes(l.split(' ')[0])); });
+    if (!hit && name === 'fico') { const n = num(r); if (n) hit = els.find(e => n < 620 ? e.value==='lt_620' : n < 680 ? e.value==='620_679' : n < 720 ? e.value==='680_719' : n < 760 ? e.value==='720_759' : e.value==='760_plus'); }
+    if (!hit && name === 'experience') { const n = num(r); if (n != null) hit = els.find(e => n === 0 ? e.value==='0' : n <= 2 ? e.value==='1_2' : n <= 9 ? e.value==='3_9' : e.value==='10_plus'); }
+    if (!hit && name === 'loan_type') { const map = {flip:'fix_flip',rental:'dscr',cre:'commercial',mf:'multifamily',ground:'construction',working:'business_capital',equipment:'business_capital',mca:'business_capital'}; for (const [w,v] of Object.entries(map)) if (r.includes(w)) hit = els.find(e => e.value === v); }
+    return hit ? hit.value : null;
+  }
+  function fill(obj) {
+    if (!obj || typeof obj !== 'object') return {filled:[], skipped:[]};
+    const filled = [], skipped = [];
+    const order = ['loan_type', ...Object.keys(obj).filter(k => k !== 'loan_type')];
+    order.forEach(k => {
+      if (!(k in obj)) return;
+      const v = obj[k]; const el = form.elements[k];
+      if (!el || v == null || v === '') { skipped.push(k); return; }
+      if (el instanceof RadioNodeList || el.type === 'radio' || el.type === 'checkbox') {
+        const nodes = el instanceof RadioNodeList ? [...el] : [el];
+        if (nodes[0].type === 'checkbox') { const arr = Array.isArray(v) ? v : String(v).split(/\s*,\s*/); nodes.forEach(n => n.checked = arr.includes(n.value)); filled.push(k); }
+        else { const c = normChoice(k, v); const n = nodes.find(n => n.value === c); if (n) { n.checked = true; filled.push(k); if (k === 'loan_type') applyShow(); } else skipped.push(k); }
+      } else if (el.tagName === 'SELECT') {
+        const s = String(v).trim().toUpperCase().slice(0, 2); if ([...el.options].some(o => o.value === s)) { el.value = s; filled.push(k); } else skipped.push(k);
+      } else {
+        el.value = el.hasAttribute('data-money') ? (num(v) == null ? '' : Math.round(num(v)).toLocaleString('en-US')) : v; filled.push(k);
+      }
+    });
+    applyShow(); renderTicket();
+    return {filled, skipped};
+  }
+  function parseText(t) {
+    t = t.trim(); if (!t) return {};
+    try { return JSON.parse(t); } catch (_) {}
+    const out = {};
+    t.split(/\n|;/).forEach(line => {
+      const m = line.match(/^\s*([^:=]+?)\s*[:=]\s*(.+)$/); if (!m) return;
+      const key = m[1].toLowerCase().trim(); const v = m[2].trim();
+      const f = Object.keys(ALIASES).find(f => f === key || ALIASES[f].includes(key));
+      if (f && !(f in out)) out[f] = v;
+    });
+    return out;
+  }
+  $('#pasteGo').addEventListener('click', () => {
+    const r = fill(parseText($('#pasteBox').value));
+    toast(r.filled.length ? `Filled ${r.filled.length} field${r.filled.length > 1 ? 's' : ''}` : 'Nothing recognised');
+  });
+
+  // URL prefill
+  const qp = Object.fromEntries(new URLSearchParams(location.search)); delete qp.mode;
+  if (qp.docs_ready) qp.docs_ready = qp.docs_ready.split(',');
+  if (Object.keys(qp).length) fill(qp);
+
+  window.DOLIntake = { fill, submit, getDeal, schemaUrl: 'deal-schema.json', goToStep: i => show(i) };
+
+  applyShow(); renderTicket(); if (!allMode) show(0);
+  if (allMode) { $('#back').style.display='none'; }
+})();
+</script>
+</body>
+</html>
