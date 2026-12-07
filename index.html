@@ -653,7 +653,7 @@ Borrower: Atlantic Holdings LLC
     if (!force && i > cur) { for (let s = cur; s < i; s++) if (!check(s)) { show(s); return; } }
     show(i);
   }
-  function show(i) {
+  function show(i, scroll) {
     cur = Math.max(0, Math.min(3, i));
     steps.forEach((s, k) => s.classList.toggle('on', k === cur));
     railBtns.forEach((b, k) => { b.classList.toggle('on', k === cur); b.classList.toggle('done', k < cur); });
@@ -663,7 +663,7 @@ Borrower: Atlantic Holdings LLC
     $('#submit').style.display = cur === 3 ? '' : 'none';
     const first = steps[cur].querySelector('input:not([type=radio]):not([type=checkbox])');
     if (cur && first && matchMedia('(min-width:721px)').matches && !first.closest('[hidden]')) setTimeout(()=>first.focus({preventScroll:true}), 250);
-    $('.rail').scrollIntoView({behavior:'smooth', block:'start'});
+    if (scroll !== false) $('.rail').scrollIntoView({behavior:'smooth', block:'start'});
   }
   function err(key, on) { const e = $(`[data-err="${key}"]`); if (e) e.classList.toggle('on', on); }
   function check(s) {
@@ -856,7 +856,7 @@ Borrower: Atlantic Holdings LLC
 
   window.DOLIntake = { fill, submit, getDeal, schemaUrl: 'deal-schema.json', goToStep: i => show(i) };
 
-  applyShow(); renderTicket(); if (!allMode) show(0);
+  applyShow(); renderTicket(); if (!allMode) show(0, false);
   if (allMode) { $('#back').style.display='none'; }
 })();
 </script>
