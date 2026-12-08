@@ -182,6 +182,13 @@ body.all .rail,body.all .bar{display:none}
 .metric b.na{color:var(--dim)}
 .ticket .foot{padding:14px 20px;background:var(--panel2);font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:center}
 .ticket .foot svg{width:16px;height:16px;stroke:var(--gold);flex:none}
+.pastecta{width:100%;display:flex;align-items:center;gap:12px;margin:-6px 0 22px;padding:14px 16px;border:1px dashed rgba(201,162,74,.45);border-radius:var(--r);background:var(--goldbg);color:var(--muted);font-size:13.5px;text-align:left;transition:.15s}
+.pastecta b{color:var(--gold2);font-weight:700}
+.pastecta svg{width:18px;height:18px;stroke:var(--gold);flex:none}
+.pastecta .ar{margin-left:auto}
+.pastecta:hover{border-style:solid;color:var(--text)}
+.paste.flash{box-shadow:0 0 0 3px rgba(201,162,74,.5)}
+.f.filled input,.f.filled select{border-color:rgba(127,197,154,.6)}
 .paste{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
 .paste summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);list-style:none;display:flex;align-items:center;gap:8px}
 .paste summary svg{width:15px;height:15px;stroke:var(--gold)}
@@ -304,6 +311,7 @@ body.all .rail,body.all .bar{display:none}
 
   <div class="grid">
     <form class="card" id="deal" name="dol_deal_submission" novalidate autocomplete="on" aria-describedby="form-desc">
+      <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
       <p id="form-desc" class="sr">ISO deal submission form. Field names match deal-schema.json. Required: loan_type, loan_amount, borrower_name, iso_name, iso_email; property_type and property_state are required for real-estate loan types.</p>
 
       <!-- STEP 1 -->
@@ -323,6 +331,7 @@ body.all .rail,body.all .bar{display:none}
             <label class="tile"><input type="radio" name="loan_type" value="other"><span class="in"><svg><use href="#i-other"/></svg><span><b>Other / Unsure</b><small>We'll route it</small></span></span><span class="k">9</span></label>
           </div>
         </div>
+        <button type="button" class="pastecta" id="pasteCta"><svg fill="none" stroke-width="2"><use href="#i-paste"/></svg><span><b>Already wrote it up?</b> Paste the deal email and we'll fill the form.</span><svg class="ar" fill="none" stroke-width="2"><use href="#i-arrow"/></svg></button>
         <div class="err" data-err="loan_type">Pick a product to continue.</div>
       </fieldset>
 
@@ -370,11 +379,13 @@ body.all .rail,body.all .bar{display:none}
               <div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="loan_amount" name="loan_amount" data-money placeholder="1,250,000" required></div>
               <div class="quick" data-target="loan_amount"><button type="button" data-v="250000">$250K</button><button type="button" data-v="500000">$500K</button><button type="button" data-v="1000000">$1M</button><button type="button" data-v="2500000">$2.5M</button><button type="button" data-v="5000000">$5M</button><button type="button" data-v="10000000">$10M</button></div>
             </div>
-            <div class="f" data-show="re"><label for="value">Purchase price / as-is value</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="value" name="value" data-money placeholder="1,800,000"></div></div>
+            <div class="f" data-show="re"><label for="value" id="valueLabel">Purchase price / as-is value</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="value" name="value" data-money placeholder="1,800,000"></div></div>
             <div class="f" data-show="bridge fix_flip construction const_to_perm"><label for="rehab_budget">Rehab / construction budget</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="rehab_budget" name="rehab_budget" data-money placeholder="400,000"></div></div>
             <div class="f" data-show="bridge fix_flip construction const_to_perm"><label for="arv">After-repair value (ARV)</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="arv" name="arv" data-money placeholder="2,600,000"></div></div>
             <div class="f" data-show="dscr multifamily const_to_perm"><label for="monthly_rent">Gross monthly rent</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="monthly_rent" name="monthly_rent" data-money placeholder="14,500"></div></div>
             <div class="f" data-show="commercial multifamily"><label for="noi">Annual NOI</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="noi" name="noi" data-money placeholder="210,000"></div></div>
+            <div class="f" data-show="re"><label for="existing_debt">Existing debt to pay off</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="existing_debt" name="existing_debt" data-money placeholder="Refis only"></div></div>
+            <div class="f" data-show="re"><label for="borrower_equity">Borrower cash in / down payment</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="borrower_equity" name="borrower_equity" data-money placeholder="150,000"></div></div>
             <div class="f" data-show="dscr multifamily commercial"><label for="units">Units / tenants</label><input type="number" min="1" id="units" name="units" placeholder="12"></div>
             <div class="f" data-show="business_capital"><label for="annual_revenue">Annual revenue</label><div class="box money"><span class="pre">$</span><input type="text" inputmode="numeric" id="annual_revenue" name="annual_revenue" data-money placeholder="3,400,000"></div></div>
             <div class="f" data-show="business_capital"><label for="time_in_business">Years in business</label><input type="number" min="0" step="0.5" id="time_in_business" name="time_in_business" placeholder="4"></div>
@@ -401,6 +412,17 @@ body.all .rail,body.all .bar{display:none}
             <label class="chip"><input type="radio" name="close_timeline" value="30_days"><span>30 days</span></label>
             <label class="chip"><input type="radio" name="close_timeline" value="60_days"><span>60 days</span></label>
             <label class="chip"><input type="radio" name="close_timeline" value="90_plus_days"><span>90+ days</span></label>
+          </div>
+          <div class="fields" style="margin-top:12px"><div class="f"><label for="close_date">Hard deadline (closing, payoff, maturity)</label><input type="date" id="close_date" name="close_date"></div></div>
+        </div>
+
+        <div class="q" data-show="re">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-arrow"/></svg></span>Exit</div>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="exit_strategy" value="sell"><span>Sell</span></label>
+            <label class="chip"><input type="radio" name="exit_strategy" value="refi_dscr"><span>Refi to DSCR</span></label>
+            <label class="chip"><input type="radio" name="exit_strategy" value="refi_conventional"><span>Refi to bank / perm</span></label>
+            <label class="chip"><input type="radio" name="exit_strategy" value="hold"><span>Hold (term loan)</span></label>
           </div>
         </div>
       </fieldset>
@@ -517,14 +539,12 @@ body.all .rail,body.all .bar{display:none}
 
       <details class="paste">
         <summary><svg fill="none" stroke-width="2"><use href="#i-paste"/></svg>Paste a deal to autofill</summary>
-        <textarea id="pasteBox" aria-label="Paste deal details" placeholder='Loan type: bridge
-Loan amount: 1,250,000
-Value: 1,800,000
-State: NY
-Borrower: Atlantic Holdings LLC
+        <textarea id="pasteBox" aria-label="Paste deal details" placeholder='Paste the deal email, e.g.
 
-…or paste JSON using the field names'></textarea>
-        <p>Works with "Label: value" lines or JSON. Check the tiles after.</p>
+Fix and flip at 1785 Melrose Dr SW, Atlanta, GA. Purchase price is $300,000, ARV $560,000, rehab budget $90,000. Borrower needs $270,000 at closing. Credit 660.
+
+JSON with the field names works too.'></textarea>
+        <p>Paste the whole email. We read amounts, address, credit, deadlines and exit. Check the highlighted fields after.</p>
         <button type="button" class="btn ghost" id="pasteGo">Autofill</button>
       </details>
     </aside>
@@ -546,9 +566,9 @@ Borrower: Atlantic Holdings LLC
   // ---- CONFIG: change where submissions go ----
   const CONFIG = {
     contactEmail: 'contact@dolcapsolutions.com',
-    // FormSubmit relays JSON to the inbox above (first submission sends a one-time activation email).
-    // Swap for a Formspree / Make / Zapier / Apps Script webhook URL any time.
-    endpoint: 'https://formsubmit.co/ajax/contact@dolcapsolutions.com'
+    // Google Apps Script web app bound to the "DOL Deal Desk CRM" Sheet (see apps-script/Code.gs).
+    // Each deal becomes a CRM row and an email alert to contact@.
+    endpoint: 'https://script.google.com/macros/s/AKfycbzJNh-3RLbzQEVmlVg15etLDqdBzdFNt2Py1hKWqd_SwmpZIS3tNZGjM-UpbXbbYOrY/exec'
   };
 
   const RE_TYPES = ['bridge','dscr','construction','fix_flip','commercial','multifamily','const_to_perm','other'];
@@ -558,7 +578,8 @@ Borrower: Atlantic Holdings LLC
     property_type:{sfr:'SFR','2_4_unit':'2–4 Unit',multifamily_5plus:'5+ Units',mixed_use:'Mixed-Use',retail:'Retail',office:'Office',industrial:'Industrial',land:'Land'},
     close_timeline:{asap:'ASAP','30_days':'30 days','60_days':'60 days','90_plus_days':'90+ days'},
     fico:{lt_620:'< 620','620_679':'620–679','680_719':'680–719','720_759':'720–759','760_plus':'760+'},
-    experience:{'0':'First deal','1_2':'1–2 deals','3_9':'3–9 deals','10_plus':'10+ deals'}
+    experience:{'0':'First deal','1_2':'1–2 deals','3_9':'3–9 deals','10_plus':'10+ deals'},
+    exit_strategy:{sell:'Sell',refi_dscr:'Refi to DSCR',refi_conventional:'Refi to bank / perm',hold:'Hold'}
   };
   const STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
 
@@ -579,6 +600,7 @@ Borrower: Atlantic Holdings LLC
   const fmt$ = n => n == null ? '' : '$' + Math.round(n).toLocaleString('en-US');
   const short$ = n => n == null ? '' : n >= 1e6 ? '$' + (n/1e6).toFixed(n % 1e6 ? 2 : 0).replace(/\.?0+$/,'') + 'M' : n >= 1e3 ? '$' + Math.round(n/1e3) + 'K' : '$' + n;
   const val = name => { const els = form.elements[name]; if (!els) return ''; if (els instanceof RadioNodeList) { const c = [...els].filter(e=>e.checked); return els[0]?.type === 'checkbox' ? c.map(e=>e.value) : (c[0]?.value || ''); } return els.type === 'checkbox' ? (els.checked ? [els.value] : []) : els.value.trim(); };
+  const fmtDate = v => { const d = new Date(v + 'T12:00:00'); return isNaN(d) ? v : d.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}); };
   const lbl = (k, v) => (LABELS[k] && LABELS[k][v]) || v;
   const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'), 1800); };
 
@@ -604,7 +626,8 @@ Borrower: Atlantic Holdings LLC
       el.hidden = !on;
       if (!on) $$('input,select,textarea', el).forEach(i => { if (i.type === 'radio' || i.type === 'checkbox') i.checked = false; });
     });
-    // purpose chips: keep only one visible group
+    const pur = val('purpose');
+    $('#valueLabel').textContent = /refi/.test(pur) ? 'As-is value' : pur === 'purchase' ? 'Purchase price' : 'Purchase price / as-is value';
   }
 
   // ---- ticket ----
@@ -614,7 +637,7 @@ Borrower: Atlantic Holdings LLC
     const pay = amt ? amt * 0.08 : null; // annual IO @8%
     const out = {
       ltv: amt && v ? amt / v : null,
-      ltc: amt && (v || reh) && reh ? amt / ((v||0) + reh) : null,
+      ltc: amt && v && reh ? amt / (v + reh) : null,
       arv_ltv: amt && arv ? amt / arv : null,
       dscr: pay ? (noi ? noi / pay : rent ? (rent * 12) / pay : null) : null
     };
@@ -630,7 +653,8 @@ Borrower: Atlantic Holdings LLC
       ['Location', loc],
       ['Loan', fmt$(num(val('loan_amount')))],
       ['Value', fmt$(num(val('value')))],
-      ['Close', lbl('close_timeline', val('close_timeline'))],
+      ['Close', [lbl('close_timeline', val('close_timeline')), val('close_date') && fmtDate(val('close_date'))].filter(Boolean).join(' · ')],
+      ...(lt === 'business_capital' ? [] : [['Exit', lbl('exit_strategy', val('exit_strategy'))]]),
       ['Credit', lbl('fico', val('fico'))],
       ['Borrower', val('borrower_name')]
     ];
@@ -697,6 +721,7 @@ Borrower: Atlantic Holdings LLC
   // ---- events ----
   form.addEventListener('input', () => { renderTicket(); });
   form.addEventListener('change', e => {
+    if (e.target.name === 'purpose') applyShow();
     if (e.target.name === 'loan_type') { applyShow(); err('loan_type', false); if (!allMode && e.isTrusted) setTimeout(() => go(1), 260); }
     if (e.target.dataset.remember !== undefined) try { localStorage.setItem('dol_' + e.target.name, e.target.value); } catch (_) {}
     renderTicket();
@@ -717,8 +742,8 @@ Borrower: Atlantic Holdings LLC
 
   // ---- payload ----
   function getDeal() {
-    const fields = ['loan_type','purpose','property_type','loan_amount','value','rehab_budget','arv','monthly_rent','noi','units','annual_revenue','time_in_business','industry','property_address','property_city','property_state','close_timeline','borrower_name','fico','experience','iso_name','iso_company','iso_email','iso_phone','docs_ready','docs_link','notes'];
-    const money = ['loan_amount','value','rehab_budget','arv','monthly_rent','noi','annual_revenue'];
+    const fields = ['loan_type','purpose','property_type','loan_amount','value','rehab_budget','arv','monthly_rent','noi','units','annual_revenue','time_in_business','industry','existing_debt','borrower_equity','property_address','property_city','property_state','close_timeline','close_date','exit_strategy','borrower_name','fico','experience','iso_name','iso_company','iso_email','iso_phone','docs_ready','docs_link','notes'];
+    const money = ['loan_amount','value','rehab_budget','arv','monthly_rent','noi','annual_revenue','existing_debt','borrower_equity'];
     const d = {};
     fields.forEach(f => { let v = val(f); if (money.includes(f) || f === 'units' || f === 'time_in_business') v = num(v); if (v !== '' && v != null && !(Array.isArray(v) && !v.length)) d[f] = v; });
     const m = metrics();
@@ -733,12 +758,13 @@ Borrower: Atlantic Holdings LLC
     line('Asset', lbl('property_type', d.property_type));
     line('Location', [d.property_address, d.property_city, d.property_state].filter(Boolean).join(', '));
     line('Loan amount', fmt$(d.loan_amount)); line('Value', fmt$(d.value)); line('Rehab budget', fmt$(d.rehab_budget));
+    line('Existing debt', fmt$(d.existing_debt)); line('Borrower cash', fmt$(d.borrower_equity));
     line('ARV', fmt$(d.arv)); line('Monthly rent', fmt$(d.monthly_rent)); line('NOI', fmt$(d.noi)); line('Units', d.units);
     line('Revenue', fmt$(d.annual_revenue)); line('Yrs in biz', d.time_in_business); line('Industry', d.industry);
     const c = d.calculated || {};
     line('LTV', c.ltv != null ? (c.ltv*100).toFixed(1)+'%' : ''); line('LTC', c.ltc != null ? (c.ltc*100).toFixed(1)+'%' : '');
     line('ARV-LTV', c.arv_ltv != null ? (c.arv_ltv*100).toFixed(1)+'%' : ''); line('DSCR (est)', c.dscr != null ? c.dscr.toFixed(2)+'x @8% IO' : '');
-    line('Close', lbl('close_timeline', d.close_timeline));
+    line('Close', lbl('close_timeline', d.close_timeline)); line('Deadline', d.close_date ? fmtDate(d.close_date) : ''); line('Exit', lbl('exit_strategy', d.exit_strategy));
     L.push('─'.repeat(44));
     line('Borrower', d.borrower_name); line('Credit', lbl('fico', d.fico)); line('Experience', lbl('experience', d.experience));
     line('Docs ready', (d.docs_ready || []).join(', ')); line('Deal folder', d.docs_link);
@@ -757,9 +783,9 @@ Borrower: Atlantic Holdings LLC
     const btn = $('#submit'); btn.disabled = true; btn.firstChild.textContent = 'Sending… ';
     let ok = false;
     try {
-      const r = await fetch(CONFIG.endpoint, {method:'POST', headers:{'Content-Type':'application/json', Accept:'application/json'},
-        body: JSON.stringify({ _subject: `New deal ${id}: ${lbl('loan_type', d.loan_type)} · ${short$(d.loan_amount)}${d.property_state ? ' · ' + d.property_state : ''}`, _template:'box', _captcha:'false', _replyto:d.iso_email, deal_sheet:text, deal_json:JSON.stringify(d) })});
-      ok = r.ok;
+      // text/plain avoids a CORS preflight, which Apps Script can't answer
+      const r = await fetch(CONFIG.endpoint, {method:'POST', body: JSON.stringify({ subject: `New deal ${id}: ${lbl('loan_type', d.loan_type)} · ${short$(d.loan_amount)}${d.property_state ? ' · ' + d.property_state : ''}`, deal:d, deal_sheet:text, website: form.elements.website.value })});
+      const j = await r.json().catch(() => ({})); ok = r.ok && j.ok === true;
     } catch (_) { ok = false; }
     btn.disabled = false; btn.firstChild.textContent = 'Send to desk';
     sent = true;
@@ -789,15 +815,17 @@ Borrower: Atlantic Holdings LLC
   // ---- fill (agents, URL params, paste) ----
   const ALIASES = {
     loan_type:['loan type','product','type','loan product','financing product'], purpose:['purpose','use of funds','loan purpose'],
-    property_type:['property type','asset','asset type','property'], loan_amount:['loan amount','amount','loan','request','loan request'],
+    property_type:['property type','asset','asset type'], property_address:['property','address','property address','street','subject property'], loan_amount:['loan amount','amount','loan','request','loan request'],
     value:['value','purchase price','price','as-is value','as is value'], rehab_budget:['rehab','rehab budget','construction budget','budget'],
     arv:['arv','after repair value'], monthly_rent:['rent','monthly rent','gross rent'], noi:['noi','net operating income'],
     units:['units','unit count'], annual_revenue:['revenue','annual revenue','sales'], time_in_business:['time in business','years in business','tib'],
-    industry:['industry'], property_address:['address','property address','street'], property_city:['city'], property_state:['state'],
+    industry:['industry'], property_city:['city'], property_state:['state'],
     close_timeline:['close','closing','timeline','close by'], borrower_name:['borrower','borrower name','entity','sponsor'],
     fico:['fico','credit','credit score'], experience:['experience','track record','deals'], iso_name:['iso','iso name','broker','your name'],
     iso_company:['company','iso company','shop'], iso_email:['email','iso email'], iso_phone:['phone','iso phone'],
-    docs_link:['docs','docs link','folder','link'], notes:['notes','comments']
+    docs_link:['docs','docs link','folder','link'], notes:['notes','comments'],
+    existing_debt:['existing debt','payoff','existing loan','current debt'], borrower_equity:['borrower contribution','down payment','equity','cash in'],
+    close_date:['scheduled closing','closing date','deadline','close date'], exit_strategy:['exit','exit strategy','exit plan']
   };
   function normChoice(name, raw) {
     const els = $$(`input[name="${name}"]`); if (!els.length) return raw;
@@ -825,28 +853,128 @@ Borrower: Atlantic Holdings LLC
         else { const c = normChoice(k, v); const n = nodes.find(n => n.value === c); if (n) { n.checked = true; filled.push(k); if (k === 'loan_type') applyShow(); } else skipped.push(k); }
       } else if (el.tagName === 'SELECT') {
         const s = String(v).trim().toUpperCase().slice(0, 2); if ([...el.options].some(o => o.value === s)) { el.value = s; filled.push(k); } else skipped.push(k);
+      } else if (el.type === 'date') {
+        const d = String(v).match(/^\d{4}-\d{2}-\d{2}/); if (d) { el.value = d[0]; filled.push(k); } else skipped.push(k);
       } else {
         el.value = el.hasAttribute('data-money') ? (num(v) == null ? '' : Math.round(num(v)).toLocaleString('en-US')) : v; filled.push(k);
       }
     });
     applyShow(); renderTicket();
+    $$('.f.filled').forEach(f => f.classList.remove('filled'));
+    filled.forEach(k => { const el = form.elements[k]; const node = el instanceof RadioNodeList ? null : el; if (node && node.closest) node.closest('.f')?.classList.add('filled'); });
     return {filled, skipped};
+  }
+  // ---- read a pasted deal email ----
+  const STATE_NAMES = {alabama:'AL',alaska:'AK',arizona:'AZ',arkansas:'AR',california:'CA',colorado:'CO',connecticut:'CT',delaware:'DE','district of columbia':'DC',florida:'FL',georgia:'GA',hawaii:'HI',idaho:'ID',illinois:'IL',indiana:'IN',iowa:'IA',kansas:'KS',kentucky:'KY',louisiana:'LA',maine:'ME',maryland:'MD',massachusetts:'MA',michigan:'MI',minnesota:'MN',mississippi:'MS',missouri:'MO',montana:'MT',nebraska:'NE',nevada:'NV','new hampshire':'NH','new jersey':'NJ','new mexico':'NM','new york':'NY','north carolina':'NC','north dakota':'ND',ohio:'OH',oklahoma:'OK',oregon:'OR',pennsylvania:'PA','puerto rico':'PR','rhode island':'RI','south carolina':'SC','south dakota':'SD',tennessee:'TN',texas:'TX',utah:'UT',vermont:'VT',virginia:'VA',washington:'WA','west virginia':'WV',wisconsin:'WI',wyoming:'WY'};
+  const STATE_RE = Object.keys(STATE_NAMES).sort((a,b) => b.length - a.length).join('|') + '|' + STATES.join('|');
+  const AMT = '\\$\\s?[\\d,]+(?:\\.\\d+)?\\s?(?:k|mm|m|million)?\\b';
+  const toMoney = str => { const m = String(str).match(/([\d,]+(?:\.\d+)?)\s?(k|mm|m|million)?/i); if (!m) return null; let n = parseFloat(m[1].replace(/,/g,'')); const u = (m[2]||'').toLowerCase(); if (u === 'k') n *= 1e3; if (u === 'm' || u === 'mm' || u === 'million') n *= 1e6; return n; };
+  const findAmt = (t, pats) => { for (const p of pats) { const m = t.match(new RegExp(p.replace('AMT', '(' + AMT + ')'), 'i')); if (m) return toMoney(m[1]); } return null; };
+  const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  function toISO(mon, day, yr) {
+    const now = new Date(); const mi = MONTHS.indexOf(mon.slice(0,3).toLowerCase()); if (mi < 0) return null;
+    let y = yr ? +yr : now.getFullYear(); const d = new Date(y, mi, +day, 12);
+    if (!yr && d < new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7)) d.setFullYear(y + 1);
+    return d.toISOString().slice(0,10);
+  }
+  function extract(t) {
+    t = t.replace(/[ \t]*\n[ \t]*/g, ' ').replace(/\s{2,}/g, ' ');
+    const o = {}; const low = t.toLowerCase();
+    // loan type
+    if (/fix[\s-]*(?:and|&|n)[\s-]*flip|\bflip\b/.test(low) && !/not a fix and flip|not a flip/.test(low)) o.loan_type = 'fix_flip';
+    else if (/ground[\s-]up|new construction|build[\s-]to[\s-]rent/.test(low)) o.loan_type = /perm|term out|convert/.test(low) ? 'const_to_perm' : 'construction';
+    else if (/\bbridge\b|interest[\s-]only|cash[\s-]out|takeout|short[\s-]term/.test(low)) o.loan_type = 'bridge';
+    else if (/(?<!into an? |to an? |into )\bdscr\b/.test(low)) o.loan_type = 'dscr';
+    else if (/\b(?:[5-9]|\d{2,3})[\s-]units?\b|multifamily|apartment building/.test(low)) o.loan_type = 'multifamily';
+    // purpose
+    if (/cash[\s-]out/.test(low)) o.purpose = 'cash_out_refi';
+    else if (/refinanc(?:e|ing)(?! into)|already owns|owned free and clear|owns the (?:building|property)|payoff|takeout/.test(low)) o.purpose = 'refinance';
+    else if (/purchase|buyer|under contract|acquisition|acquiring/.test(low)) o.purpose = 'purchase';
+    // asset
+    if (/single[\s-]family|\bsfr\b/.test(low)) o.property_type = 'sfr';
+    else if (/duplex|triplex|fourplex|quadplex|two[\s-]family|2[\s-]?(?:to|-)[\s-]?4 unit/.test(low)) o.property_type = '2_4_unit';
+    else if (/mixed[\s-]use/.test(low)) o.property_type = 'mixed_use';
+    else if (/\b(?:[5-9]|\d{2,3})[\s-]units?\b|multifamily|apartment/.test(low)) o.property_type = 'multifamily_5plus';
+    else if (/\boffice\b/.test(low)) o.property_type = 'office';
+    else if (/warehouse|industrial|flex space/.test(low)) o.property_type = 'industrial';
+    else if (/\bretail\b|storefront/.test(low)) o.property_type = 'retail';
+    else if (/vacant land|\blot\b|acreage/.test(low)) o.property_type = 'land';
+    // address
+    const street = "(\\d+[A-Za-z0-9 .'-]*?\\b(?:St|Street|Ave|Avenue|Blvd|Boulevard|Dr|Drive|Rd|Road|Ln|Lane|Ct|Court|Way|Pl|Place|Pkwy|Parkway|Ter|Terrace|Cir|Circle|Hwy|Highway)\\b\\.?(?:\\s+(?:N|S|E|W|NE|NW|SE|SW)\\b)?)";
+    const am = t.match(new RegExp(street + "\\s*,\\s*([A-Za-z .'-]+?)\\s*,\\s*(" + STATE_RE + ")\\b", 'i'));
+    if (am) { o.property_address = am[1].replace(/^\d+[.)]\s+/, '').trim(); o.property_city = am[2].trim(); const st = am[3].trim(); o.property_state = STATE_NAMES[st.toLowerCase()] || st.toUpperCase(); }
+    else {
+      const sm = t.match(new RegExp(street, 'i')); if (sm && !/llc|inc|corp/i.test(t.slice(sm.index + sm[0].length, sm.index + sm[0].length + 6))) o.property_address = sm[1].replace(/^\d+[.)]\s+/, '').trim();
+      const cm = t.match(new RegExp("\\b([A-Z][a-zA-Z .'-]+?),\\s*(" + STATE_RE + ")\\b"));
+      if (cm) { o.property_city = cm[1].trim(); o.property_state = STATE_NAMES[cm[2].toLowerCase()] || cm[2].toUpperCase(); }
+    }
+    // money
+    o.loan_amount = findAmt(t, ['loan amount(?: requested)?[^$\\n]{0,15}AMT', 'loan request[^$\\n]{0,10}AMT', '(?:looking for|seeking|requesting|needs|need)(?: closer to| about| roughly| around)?(?: an?)? AMT', 'loan of AMT', 'AMT (?:cash[\\s-]out |first[\\s-](?:lien|position) |bridge |construction |purchase )*loan']);
+    const purchase = findAmt(t, ['purchase price(?: is| of|:)?[^$\\n]{0,10}AMT', 'contract price[^$\\n]{0,10}AMT', 'purchas(?:e|ed|ing) (?:it |the property )?(?:[a-z]+ \\d{4} )?for(?: about| roughly| around)? AMT']);
+    const asis = findAmt(t, ['as[\\s-]is value[^$\\n]{0,25}AMT', 'current(?:ly)? (?:value|worth)[^$\\n]{0,15}AMT', 'apprais(?:ed|al)[^$\\n]{0,20}AMT']);
+    o.value = /refi/.test(o.purpose || '') ? asis : (purchase || asis);
+    o.arv = findAmt(t, ['(?:arv|after[\\s-]repair value|completed value|stabilized value)(?: is| of|:| at)?[^$\\n]{0,15}AMT', 'to an? AMT (?:after[\\s-]repair|arv|completed)']);
+    o.rehab_budget = findAmt(t, ['(?:rehab|renovation|repair|construction)(?: budget)?(?: is| of|:)?(?: about| roughly| approximately| around)?[^$\\n.]{0,25}AMT', 'AMT (?:rehab|renovation|construction|repair) budget']);
+    o.existing_debt = findAmt(t, ['(?:existing debt|payoff|existing (?:loan|note|mortgage)|current (?:loan|note|mortgage))[^$\\n]{0,30}AMT', 'AMT (?:owner[\\s-]financed |existing |current |private )?(?:note|mortgage|lien)\\b']);
+    o.borrower_equity = findAmt(t, ['(?:borrower contribution|down payment|cash to close|own money)[^$\\n]{0,20}AMT', 'has (?:about |roughly |around )?AMT of (?:his|her|their) own money']);
+    o.monthly_rent = findAmt(t, ['(?:monthly rent|rent roll|gross rent|rents?)(?: is| of|:| at)?[^$\\n]{0,10}AMT\\s*(?:/|per )\\s*mo', 'monthly rent[^$\\n]{0,15}AMT']);
+    o.noi = findAmt(t, ['\\bnoi\\b[^$\\n]{0,15}AMT', 'net operating income[^$\\n]{0,15}AMT']);
+    // credit and experience
+    const fm = low.match(/(?:credit|fico|score)[^\d\n]{0,25}(\d{3})\b/); if (fm) o.fico = fm[1];
+    const em = low.match(/(?:completed|done|finished|closed|flipped|on the operating agreement for)\s+(?:about |around |over )?(\d+)\s+(?:deals|flips|projects|properties)/) || low.match(/(\d+)\s+(?:completed|prior) (?:deals|flips|projects)/);
+    if (em) o.experience = em[1]; else if (/first[\s-]time (?:investor|flipper|borrower)/.test(low)) o.experience = '0';
+    // borrower
+    const bm = t.match(/borrower(?:'s name)?:\s*([A-Z][\w.'&-]*(?: [A-Z][\w.'&-]*){0,3})/) || t.match(/(?:file for|borrower is)\s+([A-Z][a-z]+(?: [A-Z][a-z]+){1,2})/)
+      || t.match(/(?:company|buyer is|entity is|borrowing entity|through)\s*,?\s+([A-Z][\w&.'-]*(?: [A-Z][\w&.'-]*){0,4} (?:LLC|Inc|Corp|Investments|Holdings|Capital|Group|Properties|Ventures)\b\.?)/);
+    if (bm) o.borrower_name = bm[1].trim().replace(/(?<!\b(?:Inc|Corp|Co|Ltd))\.$/, '');
+    // deadline: earliest date mentioned near closing / funding / due
+    const dates = [];
+    const dre = /(?:clos(?:e|ing)|fund(?:s|ing)?|deadline|due|land|by|target|week of|maturity|matures)[^.\n]{0,40}?\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?/gi;
+    let dm; while ((dm = dre.exec(t))) { const iso = toISO(dm[1], dm[2], dm[3]); if (iso) dates.push(iso); }
+    if (dates.length) { dates.sort(); o.close_date = dates[0];
+      const days = (new Date(o.close_date + 'T12:00:00') - new Date()) / 864e5;
+      o.close_timeline = days <= 14 ? 'asap' : days <= 30 ? '30_days' : days <= 60 ? '60_days' : '90_plus_days'; }
+    else if (/asap|as soon as possible|urgent|rush/.test(low)) o.close_timeline = 'asap';
+    // exit
+    if (/refinanc\w* (?:in)?to an? dscr|refi (?:in)?to (?:an? )?dscr|dscr refi|dscr take[\s-]?out/.test(low)) o.exit_strategy = 'refi_dscr';
+    else if (o.loan_type === 'fix_flip' || /\bresale\b|sell (?:it|the property)|list (?:it )?for sale/.test(low)) o.exit_strategy = 'sell';
+    else if (/refinanc\w* (?:in)?to (?:a )?(?:bank|conventional|perm)/.test(low)) o.exit_strategy = 'refi_conventional';
+    else if (/rent and hold|hold it as a rental|long[\s-]term hold/.test(low)) o.exit_strategy = 'hold';
+    Object.keys(o).forEach(k => (o[k] == null || o[k] === '') && delete o[k]);
+    return o;
   }
   function parseText(t) {
     t = t.trim(); if (!t) return {};
-    try { return JSON.parse(t); } catch (_) {}
+    try { const j = JSON.parse(t); if (j && typeof j === 'object') return j; } catch (_) {}
     const out = {};
     t.split(/\n|;/).forEach(line => {
-      const m = line.match(/^\s*([^:=]+?)\s*[:=]\s*(.+)$/); if (!m) return;
+      const m = line.replace(/^\s*(?:[-*•·]|\d+[.)])\s*/, '').match(/^\s*([A-Za-z][^:=]{1,30}?)\s*[:=]\s*(.+)$/); if (!m) return;
       const key = m[1].toLowerCase().trim(); const v = m[2].trim();
       const f = Object.keys(ALIASES).find(f => f === key || ALIASES[f].includes(key));
-      if (f && !(f in out)) out[f] = v;
+      if (!f || f in out) return;
+      if (f === 'property_address') { Object.assign(out, extract(v)); if (!out.property_address) out.property_address = v.split(',')[0]; return; }
+      if (f === 'close_date') { const dm = v.match(/([a-z]+)\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?/i); if (dm) { const iso = toISO(dm[1], dm[2], dm[3]); if (iso) out.close_date = iso; } return; }
+      if (f === 'borrower_name') { out[f] = v.split(/,| borrowing/)[0].trim(); return; }
+      out[f] = v;
     });
+    const prose = extract(t);
+    Object.keys(prose).forEach(k => { if (!(k in out)) out[k] = prose[k]; });
+    if (!out.notes) out.notes = t.length > 1500 ? t.slice(0, 1500) + '…' : t;
     return out;
   }
   $('#pasteGo').addEventListener('click', () => {
     const r = fill(parseText($('#pasteBox').value));
-    toast(r.filled.length ? `Filled ${r.filled.length} field${r.filled.length > 1 ? 's' : ''}` : 'Nothing recognised');
+    if (!r.filled.length) { toast('Nothing recognised. Fill it in by hand'); return; }
+    const missing = [];
+    if (!val('loan_type')) missing.push('loan type');
+    if (!num(val('loan_amount'))) missing.push('loan amount');
+    const lt = val('loan_type'); if ((!lt || (RE_TYPES.includes(lt) && lt !== 'other')) && !val('property_type')) missing.push('asset type');
+    toast(`Filled ${r.filled.length} fields` + (missing.length ? ` · still need ${missing.join(', ')}` : ''));
+    show(val('loan_type') ? 1 : 0);
+  });
+  $('#pasteCta').addEventListener('click', () => {
+    const p = $('.paste'); p.open = true; p.classList.add('flash'); setTimeout(() => p.classList.remove('flash'), 1200);
+    p.scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(() => $('#pasteBox').focus(), 300);
   });
 
   // URL prefill
