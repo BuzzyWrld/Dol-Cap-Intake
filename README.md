@@ -14,14 +14,17 @@ ISO deal submission form for **DOL Capital Solutions** (De Osu Legacy LLC). One 
 ## Where submissions go
 Top of the `<script>` in `index.html`:
 
-```js
-const CONFIG = {
-  contactEmail: 'contact@dolcapsolutions.com',
-  endpoint: 'https://formsubmit.co/ajax/contact@dolcapsolutions.com'
-};
-```
+Each submission goes to a Google Apps Script web app bound to the **DOL Deal Desk CRM** Google Sheet. The script:
+- adds the deal as a row (status starts at `New`, ratios and deadline included)
+- emails the deal sheet to contact@dolcapsolutions.com, with reply-to set to the ISO
 
-FormSubmit emails each deal (formatted sheet + JSON) to the inbox. The first submission triggers a one-time activation email; click it. To send deals to a CRM, Notion or a Sheet instead, swap `endpoint` for a Make / Zapier / Apps Script webhook URL that accepts JSON.
+The script lives in `apps-script/Code.gs`. The web app URL goes in `CONFIG.endpoint` at the top of the `<script>` in `index.html`. If the endpoint can't be reached, the ISO sees "Almost there" with a one-click email fallback, so nothing is lost silently.
+
+### CRM columns
+Deal ID, Received, **Status** (New, Reviewing, Need docs, Need info, Out to lenders, Term sheet, Closing, Closed, Dead), Next step, Lender, then every form field. Deadlines within 7 days turn red.
+
+## Paste a deal email
+ISOs can paste their normal deal email into "Paste the deal email". The form reads loan type, purpose, asset, address, amounts, credit, track record, deadline and exit from plain sentences, then asks only for what's missing.
 
 ## AI / automation
 - `?mode=all` shows every field on one page.
