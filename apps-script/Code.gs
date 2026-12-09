@@ -27,7 +27,7 @@ const STATUSES = ['New', 'Reviewing', 'Need docs', 'Need info', 'Out to lenders'
 const MONEY = ['loan_amount', 'value', 'rehab_budget', 'arv', 'existing_debt', 'borrower_equity', 'monthly_rent', 'noi', 'annual_revenue'];
 const PCT = ['ltv', 'ltc', 'arv_ltv'];
 const LABELS = {
-  loan_type: {bridge: 'Bridge', dscr: 'DSCR / Rental', construction: 'Construction', fix_flip: 'Fix & Flip', commercial: 'Commercial RE', business_capital: 'Business Capital', multifamily: 'Multifamily', const_to_perm: 'Const-to-Perm', other: 'Other'},
+  loan_type: {bridge: 'Bridge', dscr: 'DSCR / Rental', construction: 'Construction', fix_flip: 'Fix & Flip', commercial: 'Commercial RE', business_capital: 'Business Capital', mca: 'MCA', multifamily: 'Multifamily', const_to_perm: 'Const-to-Perm', other: 'Other'},
   purpose: {purchase: 'Purchase', refinance: 'Refinance', cash_out_refi: 'Cash-out refi', construction_draw: 'New build', working_capital: 'Working capital', equipment: 'Equipment', abl: 'Asset-based line', acquisition: 'Acquisition', refinance_debt: 'Refi debt'},
   property_type: {sfr: 'SFR', '2_4_unit': '2-4 Unit', multifamily_5plus: '5+ Units', mixed_use: 'Mixed-Use', retail: 'Retail', office: 'Office', industrial: 'Industrial', land: 'Land'},
   close_timeline: {asap: 'ASAP', '30_days': '30 days', '60_days': '60 days', '90_plus_days': '90+ days'},

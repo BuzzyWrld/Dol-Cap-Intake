@@ -20,10 +20,12 @@
         "fix_flip",
         "commercial",
         "business_capital",
+        "mca",
         "multifamily",
         "const_to_perm",
         "other"
-      ]
+      ],
+      "description": "mca = merchant cash advance. business_capital and mca are business loans; everything else except other is real estate."
     },
     "purpose": {
       "type": "string",
@@ -38,7 +40,7 @@
         "acquisition",
         "refinance_debt"
       ],
-      "description": "Real-estate loans use purchase/refinance/cash_out_refi/construction_draw; business_capital uses the rest."
+      "description": "Real-estate loans use purchase/refinance/cash_out_refi/construction_draw; business_capital and mca use the rest."
     },
     "property_type": {
       "type": "string",
@@ -52,7 +54,7 @@
         "industrial",
         "land"
       ],
-      "description": "Required for every loan_type except business_capital and other."
+      "description": "Required for every loan_type except business_capital, mca and other."
     },
     "loan_amount": {
       "type": "number",
@@ -92,15 +94,15 @@
     },
     "annual_revenue": {
       "type": "number",
-      "description": "Business annual revenue, USD. business_capital."
+      "description": "Business annual revenue, USD. business_capital, mca."
     },
     "time_in_business": {
       "type": "number",
-      "description": "Years in business. business_capital."
+      "description": "Years in business. business_capital, mca."
     },
     "industry": {
       "type": "string",
-      "description": "business_capital."
+      "description": "business_capital, mca."
     },
     "property_address": {
       "type": "string"
