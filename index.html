@@ -69,6 +69,10 @@ header .wrap{display:flex;align-items:center;justify-content:space-between;heigh
 .brand b{font-family:var(--serif);font-size:21px;font-weight:700;color:var(--gold2);letter-spacing:.2px;display:block;line-height:1.1}
 .brand span{font-size:9.5px;letter-spacing:3.6px;display:block;margin-top:5px;color:var(--muted);text-transform:uppercase}
 .pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:99px;padding:7px 14px;font-size:12.5px;color:var(--muted)}
+.hdr-r{display:flex;align-items:center;gap:10px}
+.login{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:99px;border:1px solid var(--gold);color:var(--gold2);font-size:12.5px;font-weight:700;text-decoration:none;transition:.15s}
+.login svg{width:15px;height:15px;stroke:currentColor}
+.login:hover{background:var(--gold2);color:#141210}
 .pill i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(127,197,154,.15)}
 
 /* hero */
@@ -244,13 +248,21 @@ body.all .rail,body.all .bar{display:none}
 
 @media (max-width:980px){
   .grid{grid-template-columns:1fr}
-  .side{order:-1}
+  .side{order:1}
   .ticket{position:static}
   .ticket dl,.ticket .foot{display:none}
   .ticket.open dl,.ticket.open .foot{display:block}
   .ticket .foot{display:none!important}
 }
 @media (max-width:720px){
+  header .wrap{height:64px}
+  .brand b{font-size:18px}
+  .brand span{font-size:8.5px;letter-spacing:2.6px}
+  .login{padding:7px 12px;font-size:12px}
+  .hero{padding:28px 0 18px}
+  .meta{gap:6px}
+  .meta span{font-size:12px;padding:6px 10px}
+  .meta svg{width:13px;height:13px}
   .wrap{padding:0 16px}
   header .pill{display:none}
   .rail{grid-template-columns:repeat(4,1fr)}
@@ -324,7 +336,7 @@ body.embed .grid{padding-bottom:8px}
 <header>
   <div class="wrap">
     <a class="brand" href="https://dolcapsolutions.com" aria-label="DOL Capital Solutions home"><b>DOL Capital Solutions</b><span>Strategic Capital Formation</span></a>
-    <div class="pill"><i></i>Indication within 24 hours</div>
+    <div class="hdr-r"><div class="pill"><i></i>Indication within 24 hours</div><a class="login" href="portal"><svg fill="none" stroke-width="2"><use href="#i-user"/></svg>ISO Login</a></div>
   </div>
 </header>
 

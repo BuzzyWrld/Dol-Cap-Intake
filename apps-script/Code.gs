@@ -164,7 +164,8 @@ function nextRepId_(reps) {
 function repByKey_(key) {
   if (!key || String(key).length < 32) return null;
   const h = hash_(key);
-  return records_(repsSheet_()).filter(r => r['Key hash'] === h && r['Status'] === 'Active')[0] || null;
+  // A rep can be signed in on a few devices: Key hash holds up to 5 hashes separated by spaces.
+  return records_(repsSheet_()).filter(r => r['Status'] === 'Active' && String(r['Key hash']).split(/\s+/).indexOf(h) >= 0)[0] || null;
 }
 function repByCode_(code) {
   if (!code) return null;
@@ -186,6 +187,7 @@ function doPost(e) {
     const a = p.action || 'submit';
     if (a === 'submit') return json_(submit_(p));
     if (a === 'join') return json_(join_(p));
+    if (a === 'login') return json_(login_(p));
     const rep = repByKey_(p.key);
     if (!rep) return json_({ok: false, error: 'invalid_key'});
     if (a === 'me') return json_({ok: true, rep: publicRep_(rep), portal_url: PORTAL_URL, form_url: FORM_URL});
@@ -262,6 +264,29 @@ function referrals_(rep) {
   const oneOff = deals.filter(d => d['Referred by'] === id && !d['Rep ID']).length;
   return {ok: true, ref_code: rep['Ref code'], join_url: PORTAL_URL + '#join=' + rep['Ref code'],
     deal_url: FORM_URL + '?ref=' + rep['Ref code'], subs: subs, referral_link_deals: oneOff};
+}
+
+/** ISO Login: emails a sign-in link to an active rep. Same answer whether or not the email is on file. */
+function login_(p) {
+  const email = String(p.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return {ok: false, error: 'email_required'};
+  const cache = CacheService.getScriptCache();
+  if (cache.get('login:' + email)) return {ok: true, sent: true}; // one link per minute per email
+  cache.put('login:' + email, '1', 60);
+  const sh = repsSheet_();
+  const rep = records_(sh).filter(r => String(r['Email']).toLowerCase() === email && r['Status'] === 'Active')[0];
+  if (rep) {
+    const key = newKey_();
+    const hashes = [hash_(key)].concat(String(rep['Key hash'] || '').split(/\s+/).filter(Boolean)).slice(0, 5);
+    setCells_(sh, rep._row, {'Key hash': hashes.join(' '), 'Key issued': new Date()});
+    try {
+      MailApp.sendEmail({to: rep['Email'], replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions',
+        subject: 'Your DOL Capital Solutions sign-in link',
+        body: 'Hi ' + String(rep['Name']).split(' ')[0] + ',\n\nTap to open your ISO portal:\n\n' + PORTAL_URL + '#k=' + key +
+          '\n\nThis link signs you in on the device you open it on. Do not forward it.\nIf you did not ask for this, ignore this email.\n\nDOL Capital Solutions'});
+    } catch (e) { console.error(e); }
+  }
+  return {ok: true, sent: true};
 }
 
 /** Someone opened a rep's join link and signed up. Goes in as Pending until you approve. */

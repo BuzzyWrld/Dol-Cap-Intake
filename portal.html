@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ISO Portal | DOL Capital Solutions</title>
 <meta name="robots" content="noindex">
 <meta name="description" content="Private portal for DOL Capital Solutions ISOs: submit deals, track your pipeline, bring on other ISOs.">
@@ -136,6 +136,9 @@ td.num{font-family:var(--mono)}
 .gate label{font-size:12.5px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;gap:6px}
 .gate input{width:100%;background:#0b0b11;border:1px solid var(--line2);border-radius:11px;padding:12px 14px;font-size:15px;outline:none}
 .gate input:focus{border-color:var(--gold);box-shadow:0 0 0 4px rgba(201,162,74,.12)}
+.gate .sent{margin-top:18px;padding:14px;border:1px solid rgba(201,162,74,.4);border-radius:11px;background:var(--goldbg);font-size:14px}
+.gate .small{font-size:12.5px;color:var(--dim)}
+.mso{display:none}
 .gate .err{color:var(--err);font-size:13px}
 .gate .brand{margin-bottom:26px}
 .spin{width:22px;height:22px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--gold2);animation:sp .8s linear infinite;margin:0 auto}
@@ -147,12 +150,22 @@ td.num{font-family:var(--mono)}
   .app{grid-template-columns:minmax(0,1fr)}
   aside,nav,main{min-width:0}
   .card:has(table){overflow-x:auto}
-  aside{position:sticky;top:0;z-index:5;height:auto;flex-direction:row;align-items:center;gap:14px;padding:12px 16px;border-right:0;border-bottom:1px solid var(--line);background:rgba(8,8,14,.95);backdrop-filter:blur(8px);flex-wrap:wrap}
+  aside{position:sticky;top:0;z-index:5;height:auto;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-right:0;border-bottom:1px solid var(--line);background:#0a0a10}
   aside .who,aside .foot{display:none}
-  aside .brand span{display:none}
-  nav{flex-direction:row;gap:4px;width:100%;overflow-x:auto}
-  nav button{padding:9px 12px;font-size:13px;white-space:nowrap}
-  main{padding:22px 16px 50px}
+  aside .brand b{font-size:17px}
+  aside .brand span{margin-top:2px}
+  .mso{display:block;font-size:12px;color:var(--dim);padding:6px 0}
+  /* tabs become an app-style bar at the bottom */
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:20;flex-direction:row;gap:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:rgba(10,10,16,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+  nav button{position:relative;flex:1;flex-direction:column;justify-content:center;gap:3px;padding:7px 4px 5px;font-size:11px;font-weight:600;border:0;border-radius:10px;white-space:nowrap}
+  nav button svg.i{width:22px;height:22px}
+  nav button.on{background:transparent;border:0;color:var(--gold2)}
+  nav button.on::before{content:"";position:absolute;top:-6px;left:30%;right:30%;height:2px;border-radius:2px;background:var(--gold2)}
+  nav button:hover{background:transparent}
+  nav .count{position:absolute;top:3px;left:calc(50% + 8px);margin:0;font-size:10px;padding:0 6px}
+  main{padding:14px 12px calc(84px + env(safe-area-inset-bottom))}
+  #v-submit{margin:0 -8px}
+  .top{margin-bottom:16px}
   .stats{grid-template-columns:1fr 1fr}
   .links,.how{grid-template-columns:minmax(0,1fr)}
   .lk{min-width:0}
@@ -182,10 +195,16 @@ td.num{font-family:var(--mono)}
     <div id="gLoading"><div class="spin"></div></div>
     <div id="gLocked" hidden>
       <div class="eyebrow">ISO portal</div>
-      <h1>Private <em>access.</em></h1>
-      <p id="gLockedMsg">This portal opens from the private link DOL Capital Solutions sent you. Open that link on this device and you'll stay signed in.</p>
-      <p>Want to send a deal without an account? <a href="./">Use the public deal form</a>. Need a link? Email <a href="mailto:contact@dolcapsolutions.com">contact@dolcapsolutions.com</a>.</p>
+      <h1>ISO <em>login.</em></h1>
+      <p id="gLockedMsg">Enter the email you use with DOL Capital Solutions and we'll send you a sign-in link.</p>
+      <form id="loginForm" novalidate>
+        <label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
+        <div class="err" id="loginErr" hidden></div>
+        <button class="btn gold" type="submit" id="loginBtn" style="justify-content:center">Email me a sign-in link</button>
+      </form>
+      <div class="sent" id="loginSent" hidden>Check your email. If you're set up as a DOL ISO, your sign-in link is on its way. Open it on this device.</div>
       <p><button class="btn ghost sm" id="gRetry" hidden><svg class="i"><use href="#i-refresh"/></svg>Try again</button></p>
+      <p class="small"><a href="./">&larr; Back to Submit a deal</a> · Not set up yet? Email <a href="mailto:contact@dolcapsolutions.com">contact@dolcapsolutions.com</a></p>
     </div>
     <div id="gJoin" hidden>
       <div class="eyebrow">ISO program</div>
@@ -214,11 +233,12 @@ td.num{font-family:var(--mono)}
 <div class="app" id="app" hidden>
   <aside>
     <a class="brand" href="https://dolcapsolutions.com"><b>DOL Capital Solutions</b><span>ISO Portal</span></a>
+    <button class="mso" id="signout2" aria-label="Sign out">Sign out</button>
     <div class="who"><small>Signed in</small><b id="repName"></b><span id="repCo"></span></div>
     <nav aria-label="Portal">
       <button data-view="submit" class="on"><svg class="i"><use href="#i-plus"/></svg>Submit a deal</button>
       <button data-view="pipeline"><svg class="i"><use href="#i-pipe"/></svg>Pipeline<span class="count" id="actionCount" hidden></span></button>
-      <button data-view="referrals"><svg class="i"><use href="#i-users"/></svg>ISO program</button>
+      <button data-view="referrals"><svg class="i"><use href="#i-users"/></svg>Referrals</button>
     </nav>
     <div class="foot">
       <span>Questions? <a href="mailto:contact@dolcapsolutions.com">contact@dolcapsolutions.com</a></span>
@@ -254,7 +274,7 @@ td.num{font-family:var(--mono)}
 
     <section id="v-referrals" hidden>
       <div class="top">
-        <div><div class="eyebrow">ISO program</div><h1>Bring on <em>ISOs.</em></h1>
+        <div><div class="eyebrow">Referrals</div><h1>Bring on <em>ISOs.</em></h1>
         <p class="sub">Send your link to brokers who bring you deals. They get their own portal, and every deal they send is credited to you as the ISO who brought them on.</p></div>
       </div>
       <div class="links">
@@ -310,9 +330,10 @@ td.num{font-family:var(--mono)}
   window.addEventListener('hashchange', () => location.reload()); // link opened in a tab that already had the portal
   // ---- key from the private link: #k=... (fragment never reaches a server), then strip it from the address bar
   const hash = new URLSearchParams(location.hash.slice(1));
-  if (hash.get('k')) { store.set('dol_rep_key', hash.get('k')); history.replaceState(null, '', location.pathname); }
+  const hk = hash.get('k');
+  if (hk) { store.set('dol_rep_key', hk); history.replaceState(null, '', location.pathname); }
   const joinCode = hash.get('join');
-  const key = store.get('dol_rep_key');
+  const key = store.get('dol_rep_key') || hk;
 
   const showGate = id => { ['gLoading', 'gLocked', 'gJoin', 'gJoined'].forEach(g => $('#' + g).hidden = g !== id); $('#gate').hidden = false; $('#app').hidden = true; };
 
@@ -335,6 +356,19 @@ td.num{font-family:var(--mono)}
     });
     return;
   }
+  // ISO Login: email a sign-in link
+  $('#loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, email = f.email.value.trim(), err = $('#loginErr'); err.hidden = true;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = 'Enter a valid email.'; err.hidden = false; return; }
+    $('#loginBtn').disabled = true; $('#loginBtn').textContent = 'Sending…';
+    try {
+      const j = await api({action: 'login', email});
+      if (j.ok) { f.hidden = true; $('#loginSent').hidden = false; }
+      else { err.textContent = "Couldn't send right now. Try again in a minute."; err.hidden = false; }
+    } catch (_) { err.textContent = "Couldn't reach DOL. Check your connection and try again."; err.hidden = false; }
+    $('#loginBtn').disabled = false; $('#loginBtn').textContent = 'Email me a sign-in link';
+  });
   if (!key) { showGate('gLocked'); return; }
 
   let me = null, pipe = null, refs = null, filter = 'all';
@@ -344,8 +378,8 @@ td.num{font-family:var(--mono)}
     let j;
     try { j = await api({action: 'me', key}); } catch (_) { j = {ok: false, error: 'network'}; }
     if (!j.ok) {
-      if (j.error === 'invalid_key') { store.del('dol_rep_key'); store.del('dol_rep'); $('#gLockedMsg').textContent = 'This portal link is no longer active. Ask DOL Capital Solutions for a new one.'; }
-      else { $('#gLockedMsg').textContent = "We couldn't reach the desk just now. Check your connection and try again."; $('#gRetry').hidden = false; }
+      if (j.error === 'invalid_key') { store.del('dol_rep_key'); store.del('dol_rep'); $('#gLockedMsg').textContent = 'That sign-in link has expired. Enter your email for a new one.'; }
+      else { $('#gLockedMsg').textContent = "We couldn't reach the desk just now. Check your connection and try again."; $('#gRetry').hidden = false; $('#loginForm').hidden = true; }
       showGate('gLocked'); return;
     }
     me = j.rep;
@@ -355,7 +389,7 @@ td.num{font-family:var(--mono)}
     $('#form').src = 'index.html?embed=1';
     loadPipeline(); loadRefs();
   }
-  $('#gRetry').addEventListener('click', boot);
+  $('#gRetry').addEventListener('click', () => { $('#gRetry').hidden = true; $('#loginForm').hidden = false; boot(); });
 
   // ---- nav
   function view(v) {
@@ -423,6 +457,7 @@ td.num{font-family:var(--mono)}
   function copy(t) { navigator.clipboard.writeText(t).then(() => toast('Copied'), () => toast('Copy failed: select and copy the link')); }
   $$('[data-copy]').forEach(b => b.addEventListener('click', () => copy($('#' + b.dataset.copy).textContent)));
 
+  $('#signout2').addEventListener('click', () => $('#signout').click());
   $('#signout').addEventListener('click', () => { store.del('dol_rep_key'); store.del('dol_rep'); location.replace(location.pathname); });
 
   boot();
