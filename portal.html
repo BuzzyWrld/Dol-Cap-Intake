@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISO Portal | DOL Capital Solutions</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Private portal for DOL Capital Solutions ISOs: submit deals, track your pipeline, bring on other ISOs.">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#08080e">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DOL Capital Solutions">
+<meta property="og:title" content="DOL Capital Solutions | ISO Portal">
+<meta property="og:description" content="Submit deals, track every status, and bring on other ISOs.">
+<meta property="og:image" content="https://intake.dolcapsolutions.com/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://intake.dolcapsolutions.com/og-image.jpg">
+<meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#08080e; --panel:#101017; --panel2:#15151d; --line:#23232c; --line2:#32323d;
+  --gold:#c9a24a; --gold2:#e8c97a; --goldbg:rgba(201,162,74,.09);
+  --text:#ede9df; --muted:#8e8a82; --dim:#5f5c57; --ok:#7fc59a; --err:#e07a6a;
+  --serif:'Playfair Display',Georgia,serif; --sans:'DM Sans',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(900px 500px at 85% -10%,rgba(201,162,74,.09),transparent 60%);z-index:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+a{color:var(--gold2)}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+.app{position:relative;z-index:1;display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+aside{border-right:1px solid var(--line);padding:26px 18px;display:flex;flex-direction:column;gap:26px;position:sticky;top:0;height:100vh;background:rgba(8,8,14,.6)}
+.brand{text-decoration:none;display:block}
+.brand b{font-family:var(--serif);font-size:19px;font-weight:700;color:var(--gold2);display:block;line-height:1.1}
+.brand span{display:block;margin-top:5px;font-size:9px;letter-spacing:3.4px;color:var(--muted);text-transform:uppercase}
+.who{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.who small{display:block;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--gold)}
+.who b{display:block;font-size:15px;margin-top:4px}
+.who span{display:block;font-size:12.5px;color:var(--muted)}
+nav{display:flex;flex-direction:column;gap:4px}
+nav button{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:11px;color:var(--muted);font-weight:600;font-size:14px;text-align:left;transition:.15s;border:1px solid transparent}
+nav button:hover{color:var(--text);background:var(--panel)}
+nav button.on{color:var(--text);background:var(--goldbg);border-color:rgba(201,162,74,.35)}
+nav button.on svg{color:var(--gold2)}
+nav .count{margin-left:auto;font-family:var(--mono);font-size:11px;color:#141210;background:var(--err);border-radius:99px;padding:1px 7px}
+aside .foot{margin-top:auto;font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:8px}
+aside .foot button{color:var(--dim);text-align:left;font-size:12px}
+aside .foot button:hover{color:var(--text)}
+
+main{padding:34px 40px 60px;min-width:0}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.eyebrow{display:flex;align-items:center;gap:12px;font-size:11px;letter-spacing:3.4px;color:var(--gold);text-transform:uppercase;font-weight:600}
+.eyebrow::before{content:"";width:32px;height:1px;background:var(--gold)}
+h1{font-family:var(--serif);font-size:clamp(30px,4vw,44px);line-height:1.05;font-weight:600;margin-top:12px;letter-spacing:-.4px}
+h1 em{color:var(--gold2);font-style:italic}
+h2{font-family:var(--serif);font-size:22px;font-weight:600}
+.sub{color:var(--muted);font-size:14px;margin-top:8px;max-width:620px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:11px 16px;border-radius:11px;font-weight:700;font-size:13.5px;transition:.15s;text-decoration:none}
+.btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#141210}
+.btn.gold:hover{filter:brightness(1.06)}
+.btn.ghost{color:var(--muted);border:1px solid var(--line2)}
+.btn.ghost:hover{color:var(--text);border-color:var(--gold)}
+.btn.sm{padding:8px 12px;font-size:12.5px}
+
+iframe#form{width:100%;border:0;display:block;min-height:900px;background:transparent}
+
+/* pipeline */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+.stat{padding:16px 18px}
+.stat small{display:block;font-size:10.5px;letter-spacing:1.8px;text-transform:uppercase;color:var(--muted)}
+.stat b{display:block;font-family:var(--mono);font-size:22px;color:var(--gold2);margin-top:6px;font-weight:500}
+.stat.alert b{color:var(--err)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.filters button{padding:8px 14px;border-radius:99px;border:1px solid var(--line2);color:var(--muted);font-size:13px;font-weight:600}
+.filters button.on{background:var(--gold2);color:#141210;border-color:var(--gold2)}
+.deals{display:flex;flex-direction:column;gap:10px}
+.deal{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 18px}
+.deal .t b{font-size:15px}
+.deal .t span{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+.deal .amt{font-family:var(--mono);font-size:15px;color:var(--text)}
+.deal .amt span{display:block;font-family:var(--sans);font-size:12px;color:var(--dim)}
+.deal .upd{grid-column:1/-1;font-size:13px;padding:10px 12px;border-radius:10px;background:rgba(224,122,106,.08);border:1px solid rgba(224,122,106,.3);color:#f0c2b8}
+.deal .upd.info{background:var(--goldbg);border-color:rgba(201,162,74,.3);color:var(--text)}
+.badge{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;padding:6px 11px;border-radius:99px;white-space:nowrap;border:1px solid}
+.badge i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.s-received{color:#e8c97a;border-color:rgba(232,201,122,.35)}
+.s-review{color:#9db8ff;border-color:rgba(157,184,255,.35)}
+.s-action{color:#ff9b88;border-color:rgba(255,155,136,.45);background:rgba(224,122,106,.08)}
+.s-lenders{color:#c3a6ff;border-color:rgba(195,166,255,.35)}
+.s-offer,.s-closing{color:#8fd6a8;border-color:rgba(143,214,168,.35)}
+.s-funded{color:#141210;background:#8fd6a8;border-color:#8fd6a8}
+.s-declined{color:var(--dim);border-color:var(--line2)}
+.days{font-size:11.5px;color:var(--dim);text-align:right;margin-top:6px}
+.section-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:30px 0 12px}
+.section-h p{font-size:12.5px;color:var(--dim)}
+.empty{padding:34px;text-align:center;color:var(--muted)}
+.empty b{display:block;font-family:var(--serif);font-size:20px;color:var(--text);margin-bottom:6px}
+
+/* referrals */
+.links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.lk{padding:20px}
+.lk small{font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--gold)}
+.lk h2{margin-top:6px}
+.lk p{font-size:13px;color:var(--muted);margin:6px 0 14px}
+.url{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:10px;background:#0b0b11;border:1px solid var(--line2);font-family:var(--mono);font-size:12px;color:var(--gold2);overflow:hidden}
+.url span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.lk .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.how div{padding:16px;font-size:13px;color:var(--muted)}
+.how b{display:block;color:var(--text);font-size:14px;margin:6px 0 2px}
+.how .n{font-family:var(--mono);font-size:11px;color:var(--gold)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:10.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);font-weight:600;padding:12px 18px;border-bottom:1px solid var(--line)}
+td{padding:13px 18px;border-bottom:1px solid var(--line)}
+tr:last-child td{border:0}
+td.num{font-family:var(--mono)}
+
+/* gate screens */
+.gate{position:relative;z-index:1;min-height:100vh;display:grid;place-items:center;padding:30px 18px}
+.gate .card{width:100%;max-width:480px;padding:34px}
+.gate h1{font-size:34px}
+.gate p{color:var(--muted);margin-top:10px;font-size:14.5px}
+.gate form{display:flex;flex-direction:column;gap:12px;margin-top:22px}
+.gate label{font-size:12.5px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.gate input{width:100%;background:#0b0b11;border:1px solid var(--line2);border-radius:11px;padding:12px 14px;font-size:15px;outline:none}
+.gate input:focus{border-color:var(--gold);box-shadow:0 0 0 4px rgba(201,162,74,.12)}
+.gate .err{color:var(--err);font-size:13px}
+.gate .brand{margin-bottom:26px}
+.spin{width:22px;height:22px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--gold2);animation:sp .8s linear infinite;margin:0 auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--gold2);color:#111;font-weight:700;padding:10px 18px;border-radius:10px;opacity:0;transition:.25s;z-index:9;font-size:13px;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%)}
+
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  aside,nav,main{min-width:0}
+  .card:has(table){overflow-x:auto}
+  aside{position:sticky;top:0;z-index:5;height:auto;flex-direction:row;align-items:center;gap:14px;padding:12px 16px;border-right:0;border-bottom:1px solid var(--line);background:rgba(8,8,14,.95);backdrop-filter:blur(8px);flex-wrap:wrap}
+  aside .who,aside .foot{display:none}
+  aside .brand span{display:none}
+  nav{flex-direction:row;gap:4px;width:100%;overflow-x:auto}
+  nav button{padding:9px 12px;font-size:13px;white-space:nowrap}
+  main{padding:22px 16px 50px}
+  .stats{grid-template-columns:1fr 1fr}
+  .links,.how{grid-template-columns:minmax(0,1fr)}
+  .lk{min-width:0}
+  .deal{grid-template-columns:1fr auto}
+  .deal .amt{grid-row:2;grid-column:1}
+  .deal .st{grid-row:1/3;grid-column:2;align-self:start}
+  th:nth-child(3),td:nth-child(3){display:none}
+  th,td{padding:11px 12px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="i-pipe" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5M4 13a8 8 0 0 0 14.5 4.5"/><path d="M5 3v4h4M19 21v-4h-4"/></symbol>
+</defs></svg>
+
+<!-- Gate: loading / no access / join -->
+<div class="gate" id="gate">
+  <div class="card">
+    <a class="brand" href="https://dolcapsolutions.com"><b>DOL Capital Solutions</b><span>Strategic Capital Formation</span></a>
+    <div id="gLoading"><div class="spin"></div></div>
+    <div id="gLocked" hidden>
+      <div class="eyebrow">ISO portal</div>
+      <h1>Private <em>access.</em></h1>
+      <p id="gLockedMsg">This portal opens from the private link DOL Capital Solutions sent you. Open that link on this device and you'll stay signed in.</p>
+      <p>Want to send a deal without an account? <a href="./">Use the public deal form</a>. Need a link? Email <a href="mailto:contact@dolcapsolutions.com">contact@dolcapsolutions.com</a>.</p>
+      <p><button class="btn ghost sm" id="gRetry" hidden><svg class="i"><use href="#i-refresh"/></svg>Try again</button></p>
+    </div>
+    <div id="gJoin" hidden>
+      <div class="eyebrow">ISO program</div>
+      <h1>Join the <em>desk.</em></h1>
+      <p>Get your own portal to submit deals to DOL Capital Solutions and track every status. Fast reads, straight to lenders.</p>
+      <form id="joinForm" novalidate>
+        <label>Full name<input name="name" autocomplete="name" required></label>
+        <label>Company<input name="company" autocomplete="organization"></label>
+        <label>Email<input name="email" type="email" autocomplete="email" required></label>
+        <label>Phone<input name="phone" type="tel" autocomplete="tel"></label>
+        <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+        <div class="err" id="joinErr" hidden></div>
+        <button class="btn gold" type="submit" id="joinBtn" style="justify-content:center">Request my portal</button>
+      </form>
+      <p style="font-size:13px">Have a deal right now? <a id="joinDealLink" href="./">Submit it here</a> and it's credited the same way.</p>
+    </div>
+    <div id="gJoined" hidden>
+      <div class="eyebrow">Request received</div>
+      <h1>You're <em>on the list.</em></h1>
+      <p>DOL Capital Solutions will review your request and email your private portal link. Until then you can <a id="joinedDealLink" href="./">submit a deal here</a>.</p>
+    </div>
+  </div>
+</div>
+
+<!-- App -->
+<div class="app" id="app" hidden>
+  <aside>
+    <a class="brand" href="https://dolcapsolutions.com"><b>DOL Capital Solutions</b><span>ISO Portal</span></a>
+    <div class="who"><small>Signed in</small><b id="repName"></b><span id="repCo"></span></div>
+    <nav aria-label="Portal">
+      <button data-view="submit" class="on"><svg class="i"><use href="#i-plus"/></svg>Submit a deal</button>
+      <button data-view="pipeline"><svg class="i"><use href="#i-pipe"/></svg>Pipeline<span class="count" id="actionCount" hidden></span></button>
+      <button data-view="referrals"><svg class="i"><use href="#i-users"/></svg>ISO program</button>
+    </nav>
+    <div class="foot">
+      <span>Questions? <a href="mailto:contact@dolcapsolutions.com">contact@dolcapsolutions.com</a></span>
+      <button id="signout">Sign out on this device</button>
+    </div>
+  </aside>
+
+  <main>
+    <section id="v-submit">
+      <iframe id="form" title="Deal submission form" src="about:blank"></iframe>
+    </section>
+
+    <section id="v-pipeline" hidden>
+      <div class="top">
+        <div><div class="eyebrow">Your deals</div><h1>Pipeline<em>.</em></h1></div>
+        <button class="btn ghost sm" id="refresh"><svg class="i"><use href="#i-refresh"/></svg>Refresh</button>
+      </div>
+      <div class="stats">
+        <div class="card stat"><small>Active</small><b id="stActive">0</b></div>
+        <div class="card stat alert"><small>Action needed</small><b id="stAction">0</b></div>
+        <div class="card stat"><small>Funded</small><b id="stFunded">0</b></div>
+        <div class="card stat"><small>Volume sent</small><b id="stVol">$0</b></div>
+      </div>
+      <div class="filters" id="filters">
+        <button data-f="all" class="on">All</button><button data-f="active">Active</button><button data-f="action">Action needed</button><button data-f="funded">Funded</button><button data-f="declined">Declined</button>
+      </div>
+      <div class="deals" id="mine"></div>
+      <div id="downWrap" hidden>
+        <div class="section-h"><h2>From ISOs you brought on</h2><p>Status only. Borrower details stay with the ISO who sent the deal.</p></div>
+        <div class="card"><table><thead><tr><th>ISO</th><th>Deal</th><th>Submitted</th><th>Status</th></tr></thead><tbody id="down"></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="v-referrals" hidden>
+      <div class="top">
+        <div><div class="eyebrow">ISO program</div><h1>Bring on <em>ISOs.</em></h1>
+        <p class="sub">Send your link to brokers who bring you deals. They get their own portal, and every deal they send is credited to you as the ISO who brought them on.</p></div>
+      </div>
+      <div class="links">
+        <div class="card lk">
+          <small>Recruit an ISO</small><h2>Your invite link</h2>
+          <p>They request a portal, DOL approves it, and they're linked to you for good.</p>
+          <div class="url"><span id="joinUrl"></span></div>
+          <div class="row">
+            <button class="btn gold sm" data-copy="joinUrl"><svg class="i"><use href="#i-copy"/></svg>Copy link</button>
+            <button class="btn ghost sm" id="copyInvite"><svg class="i"><use href="#i-copy"/></svg>Copy invite text</button>
+            <a class="btn ghost sm" id="smsInvite"><svg class="i"><use href="#i-msg"/></svg>Text</a>
+            <a class="btn ghost sm" id="mailInvite"><svg class="i"><use href="#i-mail"/></svg>Email</a>
+          </div>
+        </div>
+        <div class="card lk">
+          <small>One-off deal</small><h2>Your deal link</h2>
+          <p>For a broker with a single deal who doesn't need a portal. The deal is still credited to you.</p>
+          <div class="url"><span id="dealUrl"></span></div>
+          <div class="row"><button class="btn gold sm" data-copy="dealUrl"><svg class="i"><use href="#i-copy"/></svg>Copy link</button></div>
+        </div>
+      </div>
+      <div class="how">
+        <div class="card"><span class="n">01</span><b>Share your link</b>Text it, email it, or put it in your signature.</div>
+        <div class="card"><span class="n">02</span><b>They join and submit</b>DOL approves them, and they send deals from their own portal.</div>
+        <div class="card"><span class="n">03</span><b>You track it</b>Their deals show in your pipeline with live status.</div>
+      </div>
+      <div class="section-h"><h2>ISOs you brought on</h2><p id="oneOff"></p></div>
+      <div class="card"><table><thead><tr><th>ISO</th><th>Status</th><th>Joined</th><th>Deals</th><th>Funded</th></tr></thead><tbody id="subs"></tbody></table></div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  // Same Apps Script web app as the deal form (index.html CONFIG.endpoint).
+  const ENDPOINT = 'https://script.google.com/macros/s/AKfycbzJNh-3RLbzQEVmlVg15etLDqdBzdFNt2Py1hKWqd_SwmpZIS3tNZGjM-UpbXbbYOrY/exec';
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const money = n => n == null ? '—' : n >= 1e6 ? '$' + (n / 1e6).toFixed(n % 1e6 ? 2 : 0).replace(/\.?0+$/, '') + 'M' : '$' + Math.round(n).toLocaleString('en-US');
+  const fmtDate = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'}); };
+  const daysSince = s => { const d = new Date(s); return isNaN(d) ? null : Math.max(0, Math.floor((Date.now() - d) / 864e5)); };
+  const store = {get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} }, del: k => { try { localStorage.removeItem(k); } catch (_) {} }};
+  const toast = t => { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1800); };
+  async function api(body) {
+    const r = await fetch(ENDPOINT, {method: 'POST', body: JSON.stringify(body)}); // text/plain: no CORS preflight
+    return r.json();
+  }
+  const STATUS_CLASS = {'Received': 's-received', 'In review': 's-review', 'Action needed': 's-action', 'With lenders': 's-lenders', 'Offer in': 's-offer', 'Closing': 's-closing', 'Funded': 's-funded', 'Declined': 's-declined'};
+  const badge = s => `<span class="badge ${STATUS_CLASS[s] || 's-received'}"><i></i>${esc(s)}</span>`;
+  const closed = s => s === 'Funded' || s === 'Declined';
+
+  window.addEventListener('hashchange', () => location.reload()); // link opened in a tab that already had the portal
+  // ---- key from the private link: #k=... (fragment never reaches a server), then strip it from the address bar
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.get('k')) { store.set('dol_rep_key', hash.get('k')); history.replaceState(null, '', location.pathname); }
+  const joinCode = hash.get('join');
+  const key = store.get('dol_rep_key');
+
+  const showGate = id => { ['gLoading', 'gLocked', 'gJoin', 'gJoined'].forEach(g => $('#' + g).hidden = g !== id); $('#gate').hidden = false; $('#app').hidden = true; };
+
+  if (!key && joinCode) {
+    const deal = './?ref=' + encodeURIComponent(joinCode);
+    $('#joinDealLink').href = deal; $('#joinedDealLink').href = deal;
+    showGate('gJoin');
+    $('#joinForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target, err = $('#joinErr'); err.hidden = true;
+      const data = Object.fromEntries(new FormData(f));
+      if (!data.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) { err.textContent = 'Add your name and a valid email.'; err.hidden = false; return; }
+      $('#joinBtn').disabled = true; $('#joinBtn').textContent = 'Sending…';
+      try {
+        const j = await api({action: 'join', ref: joinCode, ...data});
+        if (j.ok) showGate('gJoined');
+        else { err.textContent = j.error === 'invalid_ref' ? 'This invite link is no longer active. Ask the ISO who sent it for a new one.' : j.error === 'self_referral' ? "That's the email of the ISO who sent this link." : 'Something went wrong. Email contact@dolcapsolutions.com and we\'ll set you up.'; err.hidden = false; }
+      } catch (_) { err.textContent = "Couldn't reach DOL. Check your connection and try again."; err.hidden = false; }
+      $('#joinBtn').disabled = false; $('#joinBtn').textContent = 'Request my portal';
+    });
+    return;
+  }
+  if (!key) { showGate('gLocked'); return; }
+
+  let me = null, pipe = null, refs = null, filter = 'all';
+
+  async function boot() {
+    showGate('gLoading');
+    let j;
+    try { j = await api({action: 'me', key}); } catch (_) { j = {ok: false, error: 'network'}; }
+    if (!j.ok) {
+      if (j.error === 'invalid_key') { store.del('dol_rep_key'); store.del('dol_rep'); $('#gLockedMsg').textContent = 'This portal link is no longer active. Ask DOL Capital Solutions for a new one.'; }
+      else { $('#gLockedMsg').textContent = "We couldn't reach the desk just now. Check your connection and try again."; $('#gRetry').hidden = false; }
+      showGate('gLocked'); return;
+    }
+    me = j.rep;
+    store.set('dol_rep', JSON.stringify(me));
+    $('#repName').textContent = me.name; $('#repCo').textContent = me.company || me.email || '';
+    $('#gate').hidden = true; $('#app').hidden = false;
+    $('#form').src = 'index.html?embed=1';
+    loadPipeline(); loadRefs();
+  }
+  $('#gRetry').addEventListener('click', boot);
+
+  // ---- nav
+  function view(v) {
+    $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+    ['submit', 'pipeline', 'referrals'].forEach(x => $('#v-' + x).hidden = x !== v);
+    if (v === 'pipeline' && !pipe) loadPipeline();
+    window.scrollTo(0, 0);
+  }
+  $$('nav button').forEach(b => b.addEventListener('click', () => view(b.dataset.view)));
+
+  // ---- embedded form
+  window.addEventListener('message', e => {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.type === 'dol:height') $('#form').style.height = Math.max(600, e.data.h + 10) + 'px';
+    if (e.data.type === 'dol:submitted' && e.data.ok) { toast('Deal ' + e.data.deal_id + ' sent'); pipe = null; loadPipeline(); }
+  });
+
+  // ---- pipeline
+  async function loadPipeline() {
+    $('#mine').innerHTML = '<div class="card empty"><div class="spin"></div></div>';
+    try { pipe = await api({action: 'pipeline', key}); } catch (_) { pipe = {ok: false}; }
+    if (!pipe.ok) { $('#mine').innerHTML = '<div class="card empty"><b>Couldn\'t load your pipeline.</b>Hit Refresh in a moment.</div>'; pipe = null; return; }
+    renderPipeline();
+  }
+  function renderPipeline() {
+    const mine = pipe.mine || [];
+    const act = mine.filter(d => d.status === 'Action needed').length;
+    $('#stActive').textContent = mine.filter(d => !closed(d.status)).length;
+    $('#stAction').textContent = act;
+    $('#stFunded').textContent = mine.filter(d => d.status === 'Funded').length;
+    $('#stVol').textContent = money(mine.reduce((s, d) => s + (d.amount || 0), 0));
+    $('#actionCount').textContent = act; $('#actionCount').hidden = !act;
+    const pick = {all: () => true, active: d => !closed(d.status), action: d => d.status === 'Action needed', funded: d => d.status === 'Funded', declined: d => d.status === 'Declined'}[filter];
+    const list = mine.filter(pick).sort((a, b) => (b.status === 'Action needed') - (a.status === 'Action needed'));
+    $('#mine').innerHTML = list.length ? list.map(d => {
+      const ds = daysSince(d.status_updated);
+      return `<div class="card deal">
+        <div class="t"><b>${esc(d.product || 'Deal')}${d.purpose ? ' · ' + esc(d.purpose) : ''}</b><span>${esc(d.borrower || '')}${d.borrower && (d.city || d.state) ? ' · ' : ''}${esc([d.city, d.state].filter(Boolean).join(', '))}</span><span style="font-family:var(--mono);font-size:11.5px;color:var(--dim)">${esc(d.deal_id)} · sent ${esc(fmtDate(d.received))}</span></div>
+        <div class="amt">${money(d.amount)}<span>requested</span></div>
+        <div class="st">${badge(d.status)}${ds != null && !closed(d.status) ? `<div class="days">${ds === 0 ? 'updated today' : ds + (ds === 1 ? ' day' : ' days') + ' in status'}</div>` : ''}</div>
+        ${d.rep_update ? `<div class="upd ${d.status === 'Action needed' ? '' : 'info'}">${esc(d.rep_update)}</div>` : ''}
+      </div>`;
+    }).join('') : `<div class="card empty"><b>${mine.length ? 'Nothing here.' : 'No deals yet.'}</b>${mine.length ? 'Try another filter.' : 'Deals you submit from this portal show up here with live status.'}</div>`;
+    const down = pipe.downline || [];
+    $('#downWrap').hidden = !down.length;
+    $('#down').innerHTML = down.map(d => `<tr><td>${esc(d.from)}</td><td>${esc(d.product || 'Deal')} · <span style="font-family:var(--mono)">${money(d.amount)}</span>${d.state ? ' · ' + esc(d.state) : ''}</td><td>${esc(fmtDate(d.received))}</td><td>${badge(d.status)}</td></tr>`).join('');
+  }
+  $('#filters').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; $$('#filters button').forEach(x => x.classList.toggle('on', x === b)); if (pipe) renderPipeline(); });
+  $('#refresh').addEventListener('click', loadPipeline);
+
+  // ---- referrals
+  async function loadRefs() {
+    try { refs = await api({action: 'referrals', key}); } catch (_) { refs = {ok: false}; }
+    if (!refs.ok) { $('#subs').innerHTML = '<tr><td colspan="5" class="empty">Couldn\'t load. Reload the page in a moment.</td></tr>'; return; }
+    $('#joinUrl').textContent = refs.join_url; $('#dealUrl').textContent = refs.deal_url;
+    const invite = `${me.name.split(' ')[0]} here. I send my deals to DOL Capital Solutions: fast reads, straight to lenders, live status on every deal. Get your own ISO portal with my link: ${refs.join_url}`;
+    $('#copyInvite').onclick = () => copy(invite);
+    $('#smsInvite').href = 'sms:?&body=' + encodeURIComponent(invite);
+    $('#mailInvite').href = 'mailto:?subject=' + encodeURIComponent('Send your deals to DOL Capital Solutions') + '&body=' + encodeURIComponent(invite);
+    const subs = refs.subs || [];
+    $('#subs').innerHTML = subs.length ? subs.map(s => `<tr><td><b>${esc(s.name)}</b>${s.company ? '<br><span style="color:var(--muted);font-size:12.5px">' + esc(s.company) + '</span>' : ''}</td><td>${s.status === 'Active' ? badge('Active').replace('s-received', 's-offer') : badge(s.status === 'Pending' ? 'Pending approval' : s.status).replace('s-received', 's-declined')}</td><td>${esc(fmtDate(s.joined))}</td><td class="num">${s.deals}</td><td class="num">${s.funded}</td></tr>`).join('')
+      : '<tr><td colspan="5" class="empty">No one yet. Share your invite link to bring on your first ISO.</td></tr>';
+    $('#oneOff').textContent = refs.referral_link_deals ? refs.referral_link_deals + ' deal' + (refs.referral_link_deals === 1 ? '' : 's') + ' came in through your deal link' : '';
+  }
+  function copy(t) { navigator.clipboard.writeText(t).then(() => toast('Copied'), () => toast('Copy failed: select and copy the link')); }
+  $$('[data-copy]').forEach(b => b.addEventListener('click', () => copy($('#' + b.dataset.copy).textContent)));
+
+  $('#signout').addEventListener('click', () => { store.del('dol_rep_key'); store.del('dol_rep'); location.replace(location.pathname); });
+
+  boot();
+})();
+</script>
+</body>
+</html>

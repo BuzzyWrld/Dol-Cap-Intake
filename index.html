@@ -267,6 +267,15 @@ body.all .rail,body.all .bar{display:none}
   .tile .k{display:none}
   .ql .hint{display:none}
 }
+/* embedded inside the rep portal */
+body.embed header,body.embed .agents,body.embed .meta{display:none}
+body.embed::before,body.embed::after{display:none}
+body.embed{background:transparent;min-height:0}
+body.embed .wrap{padding:0 4px;max-width:none}
+body.embed .hero{padding:4px 0 18px}
+body.embed .grid{padding-bottom:8px}
+.f.locked input{color:var(--muted);background:var(--panel2);cursor:not-allowed}
+.lockedNote{grid-column:1/-1;font-size:12px;color:var(--dim);margin-top:-4px}
 @media print{
   body *{visibility:hidden} .sheet,.sheet *{visibility:visible}
   .sheet{position:absolute;inset:0;max-height:none;border:0;color:#000;background:#fff}
@@ -773,6 +782,31 @@ JSON with the field names works too.'></textarea>
   // remember ISO
   $$('[data-remember]').forEach(i => { try { const v = localStorage.getItem('dol_' + i.name); if (v) i.value = v; } catch (_) {} });
 
+  // ---- portal embed + referral links ----
+  const qs = new URLSearchParams(location.search);
+  const embed = qs.get('embed') === '1' && window.parent !== window;
+  let repKey = null, refCode = null;
+  const lockIso = rep => {
+    const map = {iso_name: rep.name, iso_company: rep.company, iso_email: rep.email, iso_phone: rep.phone};
+    Object.entries(map).forEach(([k, v]) => { const el = form.elements[k]; if (!el) return; el.value = v || ''; el.readOnly = true; el.closest('.f').classList.add('locked'); });
+    const f = form.elements.iso_name.closest('.fields');
+    if (f && !f.querySelector('.lockedNote')) f.insertAdjacentHTML('beforeend', '<p class="lockedNote">Filled from your portal profile. Deals you send here show up in your pipeline.</p>');
+  };
+  if (embed) {
+    document.body.classList.add('embed');
+    try { repKey = localStorage.getItem('dol_rep_key'); const rp = JSON.parse(localStorage.getItem('dol_rep') || 'null'); if (rp) lockIso(rp); } catch (_) {}
+    const post = m => { try { window.parent.postMessage(m, location.origin); } catch (_) {} };
+    const ro = new ResizeObserver(() => post({type: 'dol:height', h: document.documentElement.scrollHeight}));
+    ro.observe(document.body);
+    window.__dolNotify = post;
+  }
+  try {
+    const rc = qs.get('ref');
+    if (rc && /^[a-z0-9-]{3,40}$/i.test(rc)) localStorage.setItem('dol_ref', JSON.stringify({code: rc, ts: Date.now()}));
+    const saved = JSON.parse(localStorage.getItem('dol_ref') || 'null');
+    if (saved && Date.now() - saved.ts < 60 * 864e5) refCode = saved.code; // referral credit lasts 60 days
+  } catch (_) {}
+
   // ---- payload ----
   function getDeal() {
     const fields = ['loan_type','purpose','property_type','loan_amount','value','rehab_budget','arv','monthly_rent','noi','units','annual_revenue','time_in_business','industry','existing_debt','borrower_equity','property_address','property_city','property_state','close_timeline','close_date','exit_strategy','borrower_name','fico','experience','iso_name','iso_company','iso_email','iso_phone','docs_ready','docs_link','notes'];
@@ -817,7 +851,7 @@ JSON with the field names works too.'></textarea>
     let ok = false;
     try {
       // text/plain avoids a CORS preflight, which Apps Script can't answer
-      const r = await fetch(CONFIG.endpoint, {method:'POST', body: JSON.stringify({ subject: `New deal ${id}: ${lbl('loan_type', d.loan_type)} · ${short$(d.loan_amount)}${d.property_state ? ' · ' + d.property_state : ''}`, deal:d, deal_sheet:text, website: form.elements.website.value })});
+      const r = await fetch(CONFIG.endpoint, {method:'POST', body: JSON.stringify({ subject: `New deal ${id}: ${lbl('loan_type', d.loan_type)} · ${short$(d.loan_amount)}${d.property_state ? ' · ' + d.property_state : ''}`, deal:d, deal_sheet:text, website: form.elements.website.value, ...(repKey ? {key: repKey} : refCode ? {ref: refCode} : {}) })});
       const j = await r.json().catch(() => ({})); ok = r.ok && j.ok === true;
     } catch (_) { ok = false; }
     btn.disabled = false; btn.firstChild.textContent = 'Send to desk';
@@ -832,6 +866,7 @@ JSON with the field names works too.'></textarea>
     $('#nav').style.display = 'none'; $('#done').classList.add('on');
     railBtns.forEach(b => { b.classList.remove('on'); b.classList.add('done'); }); $('#bar').style.width = '100%';
     $('#done').scrollIntoView({behavior:'smooth', block:'start'});
+    if (window.__dolNotify) window.__dolNotify({type: 'dol:submitted', ok, deal_id: id});
     return {ok, deal_id:id, deal:d};
   }
   form.addEventListener('submit', e => { e.preventDefault(); submit(); });
@@ -1012,7 +1047,7 @@ JSON with the field names works too.'></textarea>
   });
 
   // URL prefill
-  const qp = Object.fromEntries(new URLSearchParams(location.search)); delete qp.mode;
+  const qp = Object.fromEntries(new URLSearchParams(location.search)); delete qp.mode; delete qp.embed; delete qp.ref;
   if (qp.docs_ready) qp.docs_ready = qp.docs_ready.split(',');
   if (Object.keys(qp).length) fill(qp);
 

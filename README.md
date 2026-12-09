@@ -31,6 +31,15 @@ ISOs can paste their normal deal email into "Paste the deal email". The form rea
 - Prefill with query params using schema field names: `?loan_type=dscr&loan_amount=600000&value=800000&property_type=2_4_unit&property_state=NJ`
 - `window.DOLIntake.fill(obj)`, `window.DOLIntake.getDeal()`, `await window.DOLIntake.submit()`
 
+## ISO rep portal
+`portal.html` (live at `/portal`). Reps open a private link (`/portal#k=…`) once and stay signed in on that device.
+
+- **Submit a deal** (default view): the same form, embedded, with the rep's name/email/company locked from their profile.
+- **Pipeline**: the rep's own deals with a rep-facing status (Received, In review, Action needed, With lenders, Offer in, Closing, Funded, Declined) and the **Rep update** text from the CRM. Lenders, Next step and internal notes are never sent.
+- **ISO program**: an invite link (`/portal#join=CODE`) that creates a Pending rep under them, plus a one-off deal link (`/?ref=CODE`). One referral level. Parents see their ISOs' deals as status only (product, amount, state, status), never borrower details.
+
+Backend lives in `apps-script/Code.gs` (same web app URL). Rows are written by header name, so CRM columns can be moved. New columns (Rep ID, Parent rep ID, Referred by, Submitted via, Rep update, Status updated) are added to the right end automatically. A `Reps` tab holds reps; only a SHA-256 hash of each portal key is stored. Admin actions are in the Sheet's **DOL Portal** menu: Add a rep, Approve selected rep and send link, Issue new link (turns off the old one), Turn on status-change tracking.
+
 ## Link previews and icons
 `og-image.jpg` (1200×630) is the preview card for texts, iMessage, WhatsApp, LinkedIn and Slack. Favicons: `favicon.ico`, `favicon-32.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`. Fonts and colors match dolcapsolutions.com (Playfair Display, DM Sans, gold `#e8c97a` on `#08080e`).
 
