@@ -174,7 +174,8 @@ td.num{font-family:var(--mono)}
   aside .who,aside .foot{display:none}
   aside .brand span{display:none}
   nav{flex-direction:row;gap:4px;width:100%;overflow-x:auto}
-  nav button{padding:9px 12px;font-size:13px;white-space:nowrap}
+  nav button{padding:9px 10px;font-size:13px;white-space:nowrap;gap:7px;flex:1 0 auto;justify-content:center}
+  nav button svg.i{width:16px;height:16px}
   main{padding:22px 16px 50px}
   .stats{grid-template-columns:1fr 1fr}
   .links,.how{grid-template-columns:minmax(0,1fr)}
@@ -252,7 +253,7 @@ td.num{font-family:var(--mono)}
       <div class="navlbl">Dashboard</div>
       <button data-view="submit" class="on"><svg class="i"><use href="#i-plus"/></svg>Submit a deal</button>
       <button data-view="pipeline"><svg class="i"><use href="#i-pipe"/></svg>Pipeline<span class="count" id="actionCount" hidden></span></button>
-      <button data-view="referrals"><svg class="i"><use href="#i-users"/></svg>ISO program</button>
+      <button data-view="referrals"><svg class="i"><use href="#i-users"/></svg>Referrals</button>
     </nav>
     <div class="foot">
       <span>Questions? <a href="mailto:contact@dolcapsolutions.com">contact@dolcapsolutions.com</a></span>
@@ -294,7 +295,7 @@ td.num{font-family:var(--mono)}
 
     <section id="v-referrals" hidden>
       <div class="top">
-        <div><div class="eyebrow">ISO program</div><h1>Bring on <em>ISOs.</em></h1>
+        <div><div class="eyebrow">Referrals</div><h1>Bring on <em>ISOs.</em></h1>
         <p class="sub">Send your link to brokers who bring you deals. They get their own portal, and every deal they send is credited to you as the ISO who brought them on.</p></div>
       </div>
       <div class="links">
