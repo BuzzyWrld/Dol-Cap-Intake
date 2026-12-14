@@ -149,7 +149,7 @@ function setupFreshSheet() {
   sh.getRange(2, 1, rows, n).setVerticalAlignment('top');
 
   const status = sh.getRange(2, col('status'), rows);
-  status.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(false).build());
+  ensureStatusValidation_(sh);
   const colors = {'New': '#FFF4CC', 'Reviewing': '#E3ECFF', 'On hold': '#F3D6F0', 'Need docs': '#FFE3D6', 'Need info': '#FFE3D6', 'Out to lenders': '#E6DDFB', 'Term sheet': '#D9F2E4', 'Closing': '#C8EBD5', 'Closed': '#B5E1C5', 'Dead': '#E5E5E5', 'Withdrawn': '#EDE7DA'};
   const rules = Object.entries(colors).map(([s, bg]) => SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(s).setBackground(bg).setRanges([status]).build());
   const deadline = sh.getRange(2, col('close_date'), rows);
@@ -312,6 +312,7 @@ function submit_(p) {
   d.dup_of = dupOf_(d, existing);
   if (d.occupancy === 'owner_occupied') d.hold_reason = 'Owner-occupied: route to residential partner. No referral fee.';
   sh.appendRow(toRow_(d, hdrs));
+  bustOverview_();
   const row = sh.getLastRow();
   logEvent_(d.deal_id, 'Received', d.submitted_via === 'Portal' ? 'Submitted in the portal' : 'Submitted on the deal form');
   let who = '\nAttribution: ' + d.attribution;
@@ -391,6 +392,7 @@ function join_(p) {
 
 /** Open signup from the portal or the form's "Track it" link. Creates a Pending row; the email code makes it Active. */
 function signup_(p) {
+  bustOverview_();
   const name = String(p.name || '').trim().slice(0, 80), email = String(p.email || '').trim().toLowerCase().slice(0, 120);
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return {ok: false, error: 'name_and_email_required'};
   const sh = repsSheet_(), reps = records_(sh);
@@ -463,6 +465,7 @@ function claimables_(rep) {
 
 /** Partner asks for a deal (from the list, or by the deal ID on their receipt). DOL approves on the Claims tab. */
 function claim_(rep, p) {
+  bustOverview_();
   const id = String(p.deal_id || '').trim().toUpperCase().slice(0, 20);
   const sh = sheet_(); ensureHeaders_(sh);
   const row = records_(sh).filter(r => String(r['Deal ID']).toUpperCase() === id)[0];
@@ -558,12 +561,32 @@ function dealSubject_(d) {
   return 'New deal ' + d.deal_id + ': ' + prod + ' · ' + short$_(d.loan_amount) + (d.property_state ? ' · ' + String(d.property_state).slice(0, 20) : '') + (d.dup_of ? ' · possible duplicate of ' + d.dup_of : '');
 }
 /** Same borrower and same address or amount within 60 days = flag only. Nothing is ever deleted. */
+/** Same property = same street address + same city. Borrower and amount only add a note, never required. Withdrawn and Dead rows are never matched. */
+const ADDR_WORDS = {street: 'st', avenue: 'ave', av: 'ave', road: 'rd', drive: 'dr', boulevard: 'blvd', lane: 'ln', court: 'ct', place: 'pl', terrace: 'ter', parkway: 'pkwy', highway: 'hwy', circle: 'cir',
+  north: 'n', south: 's', east: 'e', west: 'w', northeast: 'ne', northwest: 'nw', southeast: 'se', southwest: 'sw'};
+function addrKey_(addr, city) {
+  let a = String(addr || '').toLowerCase().split(',')[0];
+  a = a.replace(/\s(#|apt|apartment|unit|suite|ste|fl|floor|rm|room)\b.*$/, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const c = norm_(city);
+  if (c && a.slice(-c.length) === c) a = a.slice(0, -c.length).trim(); // "2 Uthe Blvd Ravena"
+  a = a.split(' ').map(w => ADDR_WORDS[w] || w).join(' ');
+  return /^\d/.test(a) ? a : ''; // a key needs a street number, so "Portfolio: ..." never matches
+}
+function dupMatch_(addr, city, borrower, amount, rows) {
+  const k = addrKey_(addr, city), c = norm_(city);
+  if (!k) return null;
+  const hit = rows.filter(r => !/^(Withdrawn|Dead)$/.test(String(r['Status'] || '')) && addrKey_(r['Address'], r['City']) === k &&
+    (!c || !norm_(r['City']) || norm_(r['City']) === c))[0];
+  if (!hit) return null;
+  const why = ['same address' + (c && norm_(hit['City']) ? ' and city' : '')];
+  if (borrower && norm_(hit['Borrower']) && (norm_(hit['Borrower']).indexOf(norm_(borrower)) >= 0 || norm_(borrower).indexOf(norm_(hit['Borrower'])) >= 0)) why.push('similar borrower');
+  const a1 = num_(amount), a2 = num_(hit['Loan amount']);
+  if (a1 && a2 && Math.abs(a1 - a2) / Math.max(a1, a2) <= 0.1) why.push('amount within 10%');
+  return {id: String(hit['Deal ID']), why: why.join(', ')};
+}
 function dupOf_(d, rows) {
-  const b = norm_(d.borrower_name), a = normAddr_(d.property_address), amt = num_(d.loan_amount), since = Date.now() - 60 * 864e5;
-  if (!b) return '';
-  const hit = rows.filter(r => norm_(r['Borrower']) === b && (!r['Received'] || new Date(r['Received']).getTime() >= since) &&
-    ((a && normAddr_(r['Address']) === a) || (amt && num_(r['Loan amount']) === amt)))[0];
-  return hit ? String(hit['Deal ID']) : '';
+  const m = dupMatch_(d.property_address, d.property_city, d.borrower_name, d.loan_amount, rows);
+  return m ? m.id + ' (' + m.why + ')' : '';
 }
 /** Menu: mark existing rows that look like duplicates (email backfill + form). Flags only. */
 function menuFlagDuplicates() {
@@ -571,10 +594,9 @@ function menuFlagDuplicates() {
   const rows = records_(sh), h = headers_(sh), col = h.indexOf('Possible duplicate') + 1;
   let n = 0;
   rows.forEach((r, i) => {
-    const earlier = rows.slice(0, i), b = norm_(r['Borrower']), a = normAddr_(r['Address']), amt = num_(r['Loan amount']);
-    if (!b || r['Possible duplicate']) return;
-    const hit = earlier.filter(x => norm_(x['Borrower']) === b && ((a && normAddr_(x['Address']) === a) || (amt && num_(x['Loan amount']) === amt)))[0];
-    if (hit) { sh.getRange(r._row, col).setValue(String(hit['Deal ID'])); n++; }
+    if (r['Possible duplicate'] || /^(Withdrawn|Dead)$/.test(String(r['Status'] || ''))) return; // never overwrite, never re-flag closed rows
+    const m = dupMatch_(r['Address'], r['City'], r['Borrower'], r['Loan amount'], rows.slice(0, i));
+    if (m) { sh.getRange(r._row, col).setValue(m.id + ' (' + m.why + ')'); n++; }
   });
   SpreadsheetApp.getUi().alert(n + ' possible duplicate(s) flagged in the "Possible duplicate" column. Nothing was deleted.');
 }
@@ -662,7 +684,7 @@ function installStatusTrigger() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'onDealEdit').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('onDealEdit').forSpreadsheet(ss).onEdit().create();
-  ensureHeaders_(sheet_()); repsSheet_(); settings_(); timelineSheet_(); uploadsSheet_(); payoutsSheet_(); claimsSheet_();
+  ensureHeaders_(sheet_()); ensureStatusValidation_(sheet_(), true); repsSheet_(); settings_(); timelineSheet_(); uploadsSheet_(); payoutsSheet_(); claimsSheet_();
   SpreadsheetApp.getUi().alert('Done. When you change a deal\'s Status, Rep update or Needs, the partner\'s portal updates and (if notify_partners is Yes in Settings) they get an email. Fee columns recalculate payouts.');
 }
 /** Stamps "Status updated", logs the partner-facing timeline, emails the partner, and recalculates payouts when fee columns change. */
@@ -670,7 +692,7 @@ function onDealEdit(e) {
   const sh = e.range.getSheet();
   if ((sh.getName() !== SHEET_NAME && sh.getName() !== CLAIMS_SHEET) || e.range.getRow() < 2) return;
   const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return;
-  try { if (sh.getName() === CLAIMS_SHEET) applyClaims_(); else onDealEdit_(e, sh); } finally { lock.releaseLock(); }
+  try { bustOverview_(); if (sh.getName() === CLAIMS_SHEET) applyClaims_(); else onDealEdit_(e, sh); } finally { lock.releaseLock(); }
 }
 function onDealEdit_(e, sh) {
   const h = headers_(sh);
@@ -860,6 +882,7 @@ function uploadRoot_() {
   return f;
 }
 function upload_(rep, p) {
+  bustOverview_();
   const kind = UPLOAD_KINDS[p.kind] ? p.kind : '';
   const name = String(p.name || 'file').replace(/[^\w .()-]/g, '_').slice(0, 120);
   const mime = String(p.mime || '');
@@ -894,6 +917,7 @@ function upload_(rep, p) {
 /* ---------- agreement acceptance ---------- */
 
 function acceptAgreement_(rep) {
+  bustOverview_();
   const S = settings_(), sh = repsSheet_();
   setCells_(sh, rep._row, {'Agreement accepted': new Date(), 'Agreement version': String(S.agreement_version)});
   try { mail_({to: notifyTo_(), subject: rep['Name'] + ' accepted the Referral Partner Agreement (' + S.agreement_version + ')',
@@ -1001,6 +1025,7 @@ function wallet_(rep) {
 
 /** Partner asks for everything currently Payable. Payment still goes out by hand; this flags the lines and emails DOL. */
 function requestPayout_(rep) {
+  bustOverview_();
   const sh = payoutsSheet_();
   const lines = recalcPayouts_().filter(r => r['Rep ID'] === rep['Rep ID'] && r['Status'] === 'Payable' && !/^Payout requested/.test(String(r['Admin note'] || '')));
   if (!lines.length) return {ok: false, error: 'nothing_payable'};
@@ -1166,20 +1191,38 @@ function admin_(who, a, p) {
   if (a === 'admin_claim') return adminClaim_(who, p);
   if (a === 'admin_rep') return adminRep_(who, p);
   if (a === 'admin_payout') return adminPayout_(who, p);
+  if (a === 'admin_payouts') return {ok: true, payouts: recalcPayouts_().map(publicPayout_)};
   if (a === 'admin_reply') return adminReply_(who, p);
   if (a === 'admin_mark_read') return adminMarkRead_(who, p);
   if (a === 'admin_signout') { PropertiesService.getScriptProperties().deleteProperty('adm_' + hash_(p.key)); return {ok: true}; }
   return {ok: false, error: 'unknown_action'};
 }
 
+/** Value check: LTV over 100% (or Value under half the loan) usually means Value holds a purchase price or a typo. Display only, never written to the Sheet. */
+function valueFlag_(r) {
+  const amt = num_(r['Loan amount']), val = num_(r['Value']);
+  return amt && val && amt / val > 1 ? 'Check value: loan is ' + Math.round(amt / val * 100) + '% of Value' : '';
+}
+function publicPayout_(o) {
+  return {id: o['Payout ID'], rep_id: o['Rep ID'], partner: o['Partner'], type: o['Type'], deal_id: o['Deal ID'],
+    client: o['Client'], amount: num_(o['Amount']) || 0, status: o['Status'], reason: o['Reason'], payable: iso_(o['Payable date']),
+    paid: iso_(o['Paid date']), paid_ref: o['Paid ref'] || '', requested: /^Payout requested/.test(String(o['Admin note'] || ''))};
+}
+const OVERVIEW_CACHE = 'adm_overview', OVERVIEW_TTL = 30, DEBUG_TIMING = false;
+function bustOverview_() { try { CacheService.getScriptCache().remove(OVERVIEW_CACHE); } catch (_) {} }
 function adminOverview_(who) {
-  const sh = sheet_(); ensureHeaders_(sh);
+  const t0 = Date.now(), lap = {};
+  try { const hit = CacheService.getScriptCache().get(OVERVIEW_CACHE); if (hit) { const o = JSON.parse(hit); o.me = who; o.cached = true; return o; } } catch (_) {}
+  const sh = sheet_(); ensureHeaders_(sh); ensureStatusValidation_(sh);
+  const S = settings_();
+  const ups = {}; records_(uploadsSheet_()).forEach(u => { (ups[u['Deal ID']] = ups[u['Deal ID']] || []).push({t: iso_(u['Time']), need: u['Need'] || '', file: u['File']}); });
+  lap.setup = Date.now() - t0;
   const reps = records_(repsSheet_()), names = {}; reps.forEach(r => { names[r['Rep ID']] = r['Name']; });
   const now = Date.now();
   const deals = records_(sh).filter(r => r['Deal ID']).map(r => {
     const upd = new Date(r['Status updated'] || r['Received']);
     const open = !/^(Closed|Dead|Withdrawn)$/.test(String(r['Status']));
-    return {id: r['Deal ID'], received: iso_(r['Received']), status: String(r['Status'] || 'New'), partner_status: repStatus_(r),
+    return {value_flag: valueFlag_(r), id: r['Deal ID'], received: iso_(r['Received']), status: String(r['Status'] || 'New'), partner_status: repStatus_(r),
       status_updated: iso_(r['Status updated'] || r['Received']), stale: open && !isNaN(upd) && now - upd > 5 * 864e5,
       next_step: r['Next step'] || '', needs: String(r['Needs'] || ''), rep_update: r['Rep update'] || '', lender: r['Lender'] || '',
       product: r['Product'] || '', purpose: r['Purpose'] || '', asset: r['Asset'] || '', address: r['Address'] || '', city: r['City'] || '', state: r['State'] || '',
@@ -1192,7 +1235,7 @@ function adminOverview_(who) {
       fee_client: num_(r['Fee collected (client)']), fee_lender: num_(r['Fee from lender']),
       fee_date: iso_(r['Fee collected date']), refund_date: iso_(r['Client refund date']),
       notes: String(r['Notes'] || '').slice(0, 1500), docs_link: r['Docs link'] || '', docs_folder: r['Docs folder'] || '',
-      uploads: uploadsFor_(r['Deal ID']), pay_gate: gate_(r)};
+      uploads: ups[r['Deal ID']] || [], pay_gate: gate_(r)};
   }).sort((x, y) => String(y.received).localeCompare(String(x.received)));
   const repOut = reps.map(r => ({rep_id: r['Rep ID'], name: r['Name'] || '', company: r['Company'] || '', email: r['Email'] || '', phone: r['Phone'] || '',
     status: r['Status'] || '', parent: r['Parent rep ID'] || '', parent_name: names[r['Parent rep ID']] || '', created: iso_(r['Created']),
@@ -1202,23 +1245,29 @@ function adminOverview_(who) {
   const claims = records_(claimsSheet_()).map(c => ({id: c['Claim ID'], time: iso_(c['Time']), rep_id: c['Rep ID'], partner: c['Partner'], type: c['Type'],
     deal_id: c['Deal ID'], detail: c['Detail'] || '', evidence: c['Evidence'] || '', status: c['Status'] || '', note: c['DOL note'] || '', applied: iso_(c['Applied'])}))
     .sort((x, y) => (x.status === 'Pending' ? 0 : 1) - (y.status === 'Pending' ? 0 : 1) || String(y.time).localeCompare(String(x.time)));
-  const payouts = recalcPayouts_().map(o => ({id: o['Payout ID'], rep_id: o['Rep ID'], partner: o['Partner'], type: o['Type'], deal_id: o['Deal ID'],
-    client: o['Client'], amount: num_(o['Amount']) || 0, status: o['Status'], reason: o['Reason'], payable: iso_(o['Payable date']),
-    paid: iso_(o['Paid date']), paid_ref: o['Paid ref'] || '', requested: /^Payout requested/.test(String(o['Admin note'] || ''))}));
+  lap.deals = Date.now() - t0;
+  // Payouts are read as last calculated. They recalculate on fee, rate and partner edits, and when the Payouts tab is opened (admin_payouts).
+  const payouts = records_(payoutsSheet_()).filter(o => o['Payout ID']).map(publicPayout_);
+  lap.payouts = Date.now() - t0;
   const msgs = records_(messagesSheet_()).filter(m => m['Msg ID']).slice(-1500).map(m => ({id: m['Msg ID'], t: iso_(m['Time']), rep_id: m['Rep ID'] || '',
     partner: m['Partner'] || names[m['Rep ID']] || '', deal_id: m['Deal ID'] || '', from: m['From'] === 'DOL' ? 'DOL' : 'Partner',
     author: m['From'] === 'DOL' ? String(m['Author'] || '') : '', text: String(m['Text'] || ''), read: m['From'] === 'DOL' || yes_(m['Read by DOL'])}));
   const open = deals.filter(d => !/^(Closed|Dead|Withdrawn)$/.test(d.status));
   const sum = list => list.reduce((s, d) => s + (d.amount || 0), 0);
-  return {ok: true, me: who, statuses: STATUSES, partner_statuses: REP_STATUS, deals: deals, reps: repOut, claims: claims, payouts: payouts, messages: msgs,
-    flat_pct: settings_().flat_pct, totals: {open: open.length, open_volume: sum(open), stale: open.filter(d => d.stale).length, needs: open.filter(d => d.needs.trim()).length,
+  const out = {ok: true, me: who, statuses: STATUSES, partner_statuses: REP_STATUS, deals: deals, reps: repOut, claims: claims, payouts: payouts, messages: msgs,
+    flat_pct: S.flat_pct, totals: {open: open.length, open_volume: sum(open), stale: open.filter(d => d.stale).length, needs: open.filter(d => d.needs.trim()).length,
       holds: open.filter(d => d.hold_reason).length, dups: deals.filter(d => d.dup_of && !/^(Dead|Withdrawn)$/.test(d.status)).length,
       claims: claims.filter(c => c.status === 'Pending').length, payable: payouts.filter(x => x.status === 'Payable').reduce((s, x) => s + x.amount, 0),
       pending_reps: repOut.filter(r => r.status === 'Pending').length, unread: msgs.filter(m => !m.read).length,
       withdrawn: deals.filter(d => d.status === 'Withdrawn').length}};
+  lap.total = Date.now() - t0;
+  if (DEBUG_TIMING) { console.log('adminOverview_ ms ' + JSON.stringify(lap)); out._timing = lap; }
+  try { const js = JSON.stringify(out); if (js.length < 95000) CacheService.getScriptCache().put(OVERVIEW_CACHE, js, OVERVIEW_TTL); } catch (_) {}
+  return out;
 }
 
 function adminUpdateDeal_(who, p) {
+  bustOverview_(); // any admin write shows on the next load
   const sh = sheet_(); ensureHeaders_(sh);
   const id = String(p.deal_id || '').trim().toUpperCase();
   const row = records_(sh).filter(r => String(r['Deal ID']).toUpperCase() === id)[0];
@@ -1255,6 +1304,7 @@ function adminUpdateDeal_(who, p) {
 }
 
 function adminClaim_(who, p) {
+  bustOverview_(); // any admin write shows on the next load
   const decision = String(p.decision || '');
   if (decision !== 'Approved' && decision !== 'Rejected') return {ok: false, error: 'bad_decision'};
   const cs = claimsSheet_(), c = records_(cs).filter(x => x['Claim ID'] === String(p.claim_id || ''))[0];
@@ -1268,6 +1318,7 @@ function adminClaim_(who, p) {
 }
 
 function adminRep_(who, p) {
+  bustOverview_(); // any admin write shows on the next load
   const rs = repsSheet_(), rep = records_(rs).filter(r => r['Rep ID'] === String(p.rep_id || ''))[0];
   if (!rep) return {ok: false, error: 'not_found'};
   const f = p.fields || {}, upd = {};
@@ -1290,6 +1341,7 @@ function adminRep_(who, p) {
 }
 
 function adminPayout_(who, p) {
+  bustOverview_(); // any admin write shows on the next load
   const ref = String(p.paid_ref || '').trim().slice(0, 120);
   if (!ref) return {ok: false, error: 'ref_required'};
   const line = recalcPayouts_().filter(o => o['Payout ID'] === String(p.payout_id || ''))[0];
@@ -1331,6 +1383,7 @@ function messages_(rep) {
 }
 
 function sendMessage_(rep, p) {
+  bustOverview_();
   const text = cleanText_(p.text);
   if (!text) return {ok: false, error: 'empty'};
   let dealId = '';
@@ -1355,6 +1408,7 @@ function sendMessage_(rep, p) {
 const WITHDRAW_REASONS = ['Borrower went elsewhere', 'Borrower backed out', 'Deal fell through', 'Sent by mistake', 'Duplicate', 'Other'];
 /** Partner pulls their own deal. The row stays in the CRM as Withdrawn; DOL is told. */
 function withdraw_(rep, p) {
+  bustOverview_();
   const d = ownDeal_(rep, p.deal_id);
   if (!d) return {ok: false, error: 'not_found'};
   if (/^(Closed|Dead|Withdrawn)$/.test(String(d['Status']))) return {ok: false, error: 'closed'};
@@ -1375,20 +1429,24 @@ function withdraw_(rep, p) {
   }
   return {ok: true, deal_id: d['Deal ID'], status: 'Withdrawn'};
 }
-/** Older sheets have a Status dropdown without "Withdrawn": add it so the cell is not flagged invalid. */
-function statusRule_(sh) {
+/** Status dropdown on the Deals tab = exactly STATUSES. Cheap check first: one cell's rule is read, and the column is rewritten only when the list differs. */
+function ensureStatusValidation_(sh, force) {
   try {
     const c = headers_(sh).indexOf('Status') + 1;
-    if (!c || sh.getMaxRows() < 2) return;
-    const rule = sh.getRange(2, c).getDataValidation();
-    if (!rule || rule.getCriteriaType() !== SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) return;
-    const list = rule.getCriteriaValues()[0] || [];
-    if (list.indexOf('Withdrawn') >= 0) return;
-    sh.getRange(2, c, sh.getMaxRows() - 1).setDataValidation(rule.copy().requireValueInList(list.concat(['Withdrawn']), true).build());
-  } catch (err) { console.error(err); }
+    if (!c || sh.getMaxRows() < 2) return false;
+    if (!force) {
+      const rule = sh.getRange(2, c).getDataValidation();
+      const list = rule && rule.getCriteriaType && rule.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST ? (rule.getCriteriaValues()[0] || []) : null;
+      if (list && list.length === STATUSES.length && STATUSES.every(x => list.indexOf(x) >= 0)) return false;
+    }
+    sh.getRange(2, c, sh.getMaxRows() - 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(false).build());
+    return true;
+  } catch (err) { console.error(err); return false; }
 }
+function statusRule_(sh) { return ensureStatusValidation_(sh); }
 
 function adminReply_(who, p) {
+  bustOverview_(); // any admin write shows on the next load
   const text = cleanText_(p.text);
   if (!text) return {ok: false, error: 'empty'};
   const rep = records_(repsSheet_()).filter(r => r['Rep ID'] === String(p.rep_id || ''))[0];
@@ -1418,6 +1476,7 @@ function markRead_(ms, repId, dealId) {
   return n;
 }
 function adminMarkRead_(who, p) {
+  bustOverview_(); // any admin write shows on the next load
   const repId = String(p.rep_id || '');
   if (!repId) return {ok: false, error: 'not_found'};
   return {ok: true, marked: markRead_(messagesSheet_(), repId, String(p.deal_id || '').trim().toUpperCase())};

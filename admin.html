@@ -270,10 +270,11 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
 </div>
 <div class="toast" id="toast" role="status"></div>
 
+<script src="/config.js"></script>
 <script>
 (function () {
   'use strict';
-  const ENDPOINT = 'https://script.google.com/macros/s/AKfycbzJNh-3RLbzQEVmlVg15etLDqdBzdFNt2Py1hKWqd_SwmpZIS3tNZGjM-UpbXbbYOrY/exec';
+  const ENDPOINT = window.DOL_ENDPOINT; // set in config.js
   const KEY = 'dol_admin_key';
   const $ = s => document.querySelector(s);
   let key = localStorage.getItem(KEY) || '', data = null, view = 'today', dealFilter = 'open', q = '', openId = '', thread = '';
@@ -394,6 +395,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
     data.reps.filter(r => r.status === 'Pending').forEach(r => items.push(['team', '', r.name + ' is waiting', r.email + ' · not verified yet', () => go('partners')]));
     open.filter(d => d.stale).sort((a, b) => String(a.status_updated).localeCompare(String(b.status_updated)))
       .forEach(d => items.push(['clock', 'w', d.id.slice(-4) + ' · ' + (d.address || d.borrower || d.product) + ' is quiet', (d.next_step || 'No next step set') + ' · ' + ago(d.status_updated), () => openDeal(d.id)]));
+    open.filter(d => d.value_flag).forEach(d => items.push(['alert', 'w', d.id.slice(-4) + ': check value', d.value_flag, () => openDeal(d.id)]));
     open.filter(d => !d.next_step && !d.stale).forEach(d => items.push(['alert', '', d.id.slice(-4) + ' has no next step', (d.address || d.borrower || d.product) + ' · ' + d.status, () => openDeal(d.id)]));
     data.deals.filter(d => d.status === 'Withdrawn' && (Date.now() - new Date(d.status_updated)) < 7 * 864e5)
       .forEach(d => items.push(['alert', '', d.id.slice(-4) + ' withdrawn by ' + (d.rep_name || 'partner'), d.withdraw_reason || 'No reason given', () => openDeal(d.id)]));
@@ -428,6 +430,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   function dealRow(d) {
     const isOpen = openId === d.id;
     const tags = [];
+    if (d.value_flag) tags.push(el('span', {class: 'tag w', text: 'Check value'}));
     if (d.stale) tags.push(el('span', {class: 'tag w', text: 'Quiet ' + ago(d.status_updated)}));
     if (d.status === 'Withdrawn') tags.push(el('span', {class: 'tag', text: 'Partner withdrew' + (d.withdraw_reason ? ': ' + d.withdraw_reason : '')}));
     if (d.hold_reason) tags.push(el('span', {class: 'tag w', text: 'Hold'}));
@@ -504,6 +507,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
       d.rep_id ? el('button', {class: 'btn line sm', style: 'margin-top:14px', onclick: () => openThread(d.rep_id + '|' + d.id)}, icon('chat'), msgN ? 'Messages (' + msgN + ')' : 'Message partner') : null,
       d.status === 'Withdrawn' ? el('div', {class: 'gate-msg', style: 'margin-top:12px', text: 'Partner withdrew this deal' + (d.withdraw_reason ? ': ' + d.withdraw_reason : '') + '. Change the status to reopen it.'}) : null,
       el('h3', {text: 'DEAL'}),
+      d.value_flag ? el('div', {class: 'gate-msg', style: 'margin-bottom:10px', text: d.value_flag + '. Value may be a purchase price. Ratios on this deal are not reliable until it is fixed.'}) : null,
       kv([['Received', day(d.received)], ['Product', [d.product, d.purpose, d.asset].filter(Boolean).join(' · ')], ['Amount', money(d.amount)], ['Value', money(d.value)],
         ['Address', [d.address, d.city, d.state].filter(Boolean).join(', ')], ['Borrower', d.borrower], ['Credit', d.credit], ['Occupancy', d.occupancy],
         ['Docs', safeUrl(d.docs_link), true], ['Folder', safeUrl(d.docs_folder), true]]),
@@ -593,7 +597,13 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   }
 
   /* ---------- payouts ---------- */
+  let paysFresh = 0;
   function vPayouts(box) {
+    // The overview reads payouts as last calculated; opening this tab recalculates them (fee dates, Net 15, holds).
+    if (Date.now() - paysFresh > 60000) {
+      paysFresh = Date.now();
+      call('admin_payouts').then(r => { if (r && r.ok) { data.payouts = r.payouts; data.totals.payable = r.payouts.filter(p => p.status === 'Payable').reduce((s, p) => s + p.amount, 0); badges(); if (view === 'payouts') render(); } }).catch(() => {});
+    }
     const pays = data.payouts, sum = f => pays.filter(f).reduce((s, p) => s + p.amount, 0);
     box.append(el('h1', {}, 'Partner ', el('em', {}, 'Payouts.')), el('p', {class: 'lead', text: 'Pay on fees collected. Net 15. Mark paid with the transfer reference.'}));
     const fig = (l, v, c) => el('div', {class: 'fig ' + c}, el('small', {text: l}), el('b', {text: v}));
