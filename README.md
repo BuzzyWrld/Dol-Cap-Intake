@@ -72,6 +72,12 @@ Backend lives in `apps-script/Code.gs` (same web app URL). Rows are written by h
 - Sessions last 14 days. Every change is written to the `Admin log` tab with who made it.
 - Emails go out from Settings `send_from` (default contact@dolcapsolutions.com) when that address is a verified "Send mail as" alias in the script owner's Gmail; otherwise from the owner's own address.
 
+### Messages and withdraw (Dec 14)
+
+- **Message DOL**: a chat button on every portal screen, plus "Message DOL" on each deal card. Quick questions (deal status, what we need, how pay works) answer instantly from the partner's own data. Anything typed is saved to the **Messages** tab and emails the alert list (one email per partner per 5 minutes, 30 messages an hour max).
+- Buzzy and Mani read and reply in the master portal **Inbox** (one thread per partner and deal). A reply shows in the partner's portal and emails them. Partners never see which DOL address replied.
+- **Withdraw**: a partner can pull their own open deal with a reason. The row stays in the CRM with status **Withdrawn** and a **Withdraw reason** (audit trail and 24-month lock). DOL gets an email. To reopen, change the status in the master portal.
+
 ## Link previews and icons
 `og-image.jpg` (1200×630) is the preview card for texts, iMessage, WhatsApp, LinkedIn and Slack. Favicons: `favicon.ico`, `favicon-32.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`. Fonts and colors match dolcapsolutions.com (Playfair Display, DM Sans, gold `#e8c97a` on `#08080e`).
 
