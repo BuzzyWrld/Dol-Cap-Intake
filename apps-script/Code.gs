@@ -214,6 +214,7 @@ function doPost(e) {
     if (a === 'wallet') return json_(wallet_(rep));
     if (a === 'upload') return json_(upload_(rep, p));
     if (a === 'accept_agreement') return json_(acceptAgreement_(rep));
+    if (a === 'request_payout') return json_(requestPayout_(rep));
     if (a === 'signout') return json_(signout_(p.key));
     return json_({ok: false, error: 'unknown_action'});
   } catch (err) {
@@ -227,6 +228,8 @@ function submit_(p) {
   if (!d || !d.loan_type || !d.loan_amount) return {ok: false, error: 'missing required fields'};
   // Never trust rep fields sent by the browser: they come only from the Reps tab below.
   ['rep_id', 'parent_rep_id', 'referred_by', 'submitted_via', 'rep_update', 'status_updated', 'lender', 'next_step'].forEach(k => { delete d[k]; });
+  if (!String(d.deal_id || '').trim()) // direct API callers may omit it
+    d.deal_id = 'DOL-' + Utilities.formatDate(new Date(), 'America/New_York', 'yyMMdd') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X');
   d.received = d.submitted_at || new Date().toISOString();
   d.status = 'New'; d.source = 'Intake form'; d.submitted_via = 'Public form';
   d.status_updated = new Date().toISOString();
@@ -707,7 +710,8 @@ function wallet_(rep) {
   const items = rows.map(r => ({id: r['Payout ID'], type: r['Type'], deal_id: r['Deal ID'], product: r['Product'],
     client: r['Type'] === 'Personal' ? r['Client'] : '', // referral lines never show the other partner's client
     basis: r['Fee basis'], rate: r['Rate'], amount: num_(r['Amount']) || 0, status: r['Status'], reason: r['Type'] === 'Personal' ? r['Reason'] : '',
-    collected: iso_(r['Fee collected date']), payable: iso_(r['Payable date']), paid: iso_(r['Paid date'])}));
+    collected: iso_(r['Fee collected date']), payable: iso_(r['Payable date']), paid: iso_(r['Paid date']),
+    requested: /^Payout requested/.test(String(r['Admin note'] || ''))}));
   const sum = (list, pred) => Math.round(list.filter(pred).reduce((s, i) => s + i.amount, 0) * 100) / 100;
   const totals = list => ({
     paid: sum(list, i => i.status === 'Paid'),
@@ -717,6 +721,24 @@ function wallet_(rep) {
     earned: sum(list, i => /^(Paid|Payable|Pending|On hold)/.test(i.status)) - sum(list, i => i.status === 'Clawback')});
   return {ok: true, terms: publicTerms_(), rep: publicRep_(rep), items: items,
     totals: {personal: totals(items.filter(i => i.type === 'Personal')), referral: totals(items.filter(i => i.type === 'Referral')), all: totals(items)}};
+}
+
+/** Partner asks for everything currently Payable. Payment still goes out by hand; this flags the lines and emails DOL. */
+function requestPayout_(rep) {
+  const sh = payoutsSheet_();
+  const lines = recalcPayouts_().filter(r => r['Rep ID'] === rep['Rep ID'] && r['Status'] === 'Payable' && !/^Payout requested/.test(String(r['Admin note'] || '')));
+  if (!lines.length) return {ok: false, error: 'nothing_payable'};
+  const stamp = 'Payout requested ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'MMM d, yyyy');
+  const rows = records_(sh);
+  lines.forEach(l => { const r = rows.filter(x => x['Payout ID'] === l['Payout ID'])[0]; if (r) setCells_(sh, r._row, {'Admin note': stamp}); });
+  const total = Math.round(lines.reduce((s, l) => s + (num_(l['Amount']) || 0), 0) * 100) / 100;
+  try {
+    MailApp.sendEmail({to: NOTIFY_TO, subject: 'Payout request: ' + rep['Name'] + ' $' + total.toFixed(2),
+      body: rep['Name'] + ' (' + rep['Rep ID'] + ') requested payment of ' + lines.length + ' payable line(s):\n\n' +
+        lines.map(l => l['Payout ID'] + '  ' + l['Type'] + '  $' + (num_(l['Amount']) || 0).toFixed(2)).join('\n') +
+        '\n\nPay by the method on file, then fill Paid date and Paid ref on the Payouts tab.\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
+  } catch (err) { console.error(err); }
+  return {ok: true, total: total, count: lines.length};
 }
 
 /* ---------- sign in with an emailed code (the private link still works) ---------- */

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "DOL Capital Solutions — ISO Deal Submission",
+  "title": "DOL Capital Solutions - ISO Deal Submission",
   "description": "One financing deal submitted by an ISO/broker. Use these exact field names for URL query parameters, window.DOLIntake.fill(), or the paste box. Money fields are plain numbers in USD.",
   "type": "object",
   "required": [

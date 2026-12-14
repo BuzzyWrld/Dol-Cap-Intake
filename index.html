@@ -33,9 +33,11 @@
 {
   "@context": "https://schema.org",
   "@type": "WebPage",
-  "name": "DOL Capital Solutions — ISO Deal Submission",
+  "name": "DOL Capital Solutions ISO Deal Submission",
   "description": "Form for ISOs and brokers to submit financing deals (bridge, DSCR, construction, fix & flip, commercial, business capital, multifamily, construction-to-perm). Field definitions in deal-schema.json. Agents can prefill via URL query parameters using the field names, call window.DOLIntake.fill(object), or open ?mode=all to see every field on one page.",
-  "publisher": {"@type": "Organization", "name": "DOL Capital Solutions", "legalName": "De Osu Levychin LLC", "email": "contact@dolcapsolutions.com"}
+  "url": "https://intake.dolcapsolutions.com/",
+  "publisher": {"@type": "Organization", "@id": "https://dolcapsolutions.com/#org", "name": "DOL Capital Solutions", "legalName": "De Osu Levychin LLC", "url": "https://dolcapsolutions.com/", "email": "contact@dolcapsolutions.com"},
+  "subjectOf": {"@type": "WebAPI", "name": "DOL deal submission API", "documentation": "https://intake.dolcapsolutions.com/llms.txt", "provider": {"@id": "https://dolcapsolutions.com/#org"}}
 }
 </script>
 <style>
@@ -268,12 +270,13 @@ body.all .rail,body.all .bar{display:none}
   .ql .hint{display:none}
 }
 /* embedded inside the rep portal */
-body.embed header,body.embed .agents,body.embed .meta{display:none}
+body.embed header,body.embed .agents,body.embed .meta,body.embed .eyebrow{display:none}
 body.embed::before,body.embed::after{display:none}
 body.embed{background:transparent;min-height:0}
 body.embed .wrap{padding:0 4px;max-width:none}
 body.embed .hero{padding:4px 0 18px}
 body.embed .grid{padding-bottom:8px}
+@media (max-width:980px){body.embed .side{order:2}}
 .f.locked input{color:var(--muted);background:var(--panel2);cursor:not-allowed}
 .lockedNote{grid-column:1/-1;font-size:12px;color:var(--dim);margin-top:-4px}
 @media print{
@@ -358,7 +361,7 @@ body.embed .grid{padding-bottom:8px}
       <fieldset class="step on" data-step="0" aria-label="Step 1: Product">
         <div class="sh"><span class="tag">STEP 01</span><h2>Which loan?</h2></div>
         <div class="q">
-          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-target"/></svg></span>Financing product <span class="req">*</span><span class="hint">Tap one · or press 0–9</span></div>
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-target"/></svg></span>Financing product <span class="req">*</span><span class="hint">Tap one · or press 0-9</span></div>
           <div class="tiles" role="radiogroup" aria-label="Financing product">
             <label class="tile"><input type="radio" name="loan_type" value="bridge" required><span class="in"><svg><use href="#i-bridge"/></svg><span><b>Bridge</b><small>Short-term, asset-backed</small></span></span><span class="k">1</span></label>
             <label class="tile"><input type="radio" name="loan_type" value="dscr"><span class="in"><svg><use href="#i-dscr"/></svg><span><b>DSCR / Rental</b><small>Qualify on rent</small></span></span><span class="k">2</span></label>
@@ -401,7 +404,7 @@ body.embed .grid{padding-bottom:8px}
           <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-stack"/></svg></span>Asset <span class="req">*</span></div>
           <div class="tiles four" role="radiogroup" aria-label="Property type">
             <label class="tile"><input type="radio" name="property_type" value="sfr"><span class="in"><svg><use href="#i-sfr"/></svg><b>SFR</b></span></label>
-            <label class="tile"><input type="radio" name="property_type" value="2_4_unit"><span class="in"><svg><use href="#i-24"/></svg><b>2–4 Unit</b></span></label>
+            <label class="tile"><input type="radio" name="property_type" value="2_4_unit"><span class="in"><svg><use href="#i-24"/></svg><b>2-4 Unit</b></span></label>
             <label class="tile"><input type="radio" name="property_type" value="multifamily_5plus"><span class="in"><svg><use href="#i-multifamily"/></svg><b>5+ Units</b></span></label>
             <label class="tile"><input type="radio" name="property_type" value="mixed_use"><span class="in"><svg><use href="#i-mixed"/></svg><b>Mixed-Use</b></span></label>
             <label class="tile"><input type="radio" name="property_type" value="retail"><span class="in"><svg><use href="#i-retail"/></svg><b>Retail</b></span></label>
@@ -494,9 +497,9 @@ body.embed .grid{padding-bottom:8px}
           <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-gauge"/></svg></span>Credit (mid-score)</div>
           <div class="chips">
             <label class="chip"><input type="radio" name="fico" value="lt_620"><span>&lt; 620</span></label>
-            <label class="chip"><input type="radio" name="fico" value="620_679"><span>620–679</span></label>
-            <label class="chip"><input type="radio" name="fico" value="680_719"><span>680–719</span></label>
-            <label class="chip"><input type="radio" name="fico" value="720_759"><span>720–759</span></label>
+            <label class="chip"><input type="radio" name="fico" value="620_679"><span>620-679</span></label>
+            <label class="chip"><input type="radio" name="fico" value="680_719"><span>680-719</span></label>
+            <label class="chip"><input type="radio" name="fico" value="720_759"><span>720-759</span></label>
             <label class="chip"><input type="radio" name="fico" value="760_plus"><span>760+</span></label>
           </div>
         </div>
@@ -505,8 +508,8 @@ body.embed .grid{padding-bottom:8px}
           <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-stack"/></svg></span>Track record<span class="hint">Similar deals, last 3 yrs</span></div>
           <div class="chips">
             <label class="chip"><input type="radio" name="experience" value="0"><span>First deal</span></label>
-            <label class="chip"><input type="radio" name="experience" value="1_2"><span>1–2</span></label>
-            <label class="chip"><input type="radio" name="experience" value="3_9"><span>3–9</span></label>
+            <label class="chip"><input type="radio" name="experience" value="1_2"><span>1-2</span></label>
+            <label class="chip"><input type="radio" name="experience" value="3_9"><span>3-9</span></label>
             <label class="chip"><input type="radio" name="experience" value="10_plus"><span>10+</span></label>
           </div>
         </div>
@@ -581,9 +584,9 @@ body.embed .grid{padding-bottom:8px}
         <div class="th"><b>Deal ticket</b><span id="tId">DRAFT</span></div>
         <dl id="tRows"></dl>
         <div class="metrics">
-          <div class="metric"><small>LTV</small><b id="mLtv" class="na">—</b></div>
-          <div class="metric"><small id="mLtcL">LTC</small><b id="mLtc" class="na">—</b></div>
-          <div class="metric"><small id="mDscrL">DSCR*</small><b id="mDscr" class="na">—</b></div>
+          <div class="metric"><small>LTV</small><b id="mLtv" class="na">-</b></div>
+          <div class="metric"><small id="mLtcL">LTC</small><b id="mLtc" class="na">-</b></div>
+          <div class="metric"><small id="mDscrL">DSCR*</small><b id="mDscr" class="na">-</b></div>
         </div>
         <div class="foot"><svg fill="none" stroke-width="2"><use href="#i-bolt"/></svg><span>*Estimate at 8% interest-only. Lenders re-underwrite.</span></div>
       </div>
@@ -627,10 +630,10 @@ JSON with the field names works too.'></textarea>
   const LABELS = {
     loan_type:{bridge:'Bridge',dscr:'DSCR / Rental',construction:'Construction',fix_flip:'Fix & Flip',commercial:'Commercial RE',business_capital:'Business Capital',mca:'MCA',multifamily:'Multifamily',const_to_perm:'Const-to-Perm',other:'Other / Unsure'},
     purpose:{purchase:'Purchase',refinance:'Refinance',cash_out_refi:'Cash-out refi',construction_draw:'New build',working_capital:'Working capital',equipment:'Equipment',abl:'Asset-based line',acquisition:'Acquisition',refinance_debt:'Refi debt'},
-    property_type:{sfr:'SFR','2_4_unit':'2–4 Unit',multifamily_5plus:'5+ Units',mixed_use:'Mixed-Use',retail:'Retail',office:'Office',industrial:'Industrial',land:'Land'},
+    property_type:{sfr:'SFR','2_4_unit':'2-4 Unit',multifamily_5plus:'5+ Units',mixed_use:'Mixed-Use',retail:'Retail',office:'Office',industrial:'Industrial',land:'Land'},
     close_timeline:{asap:'ASAP','30_days':'30 days','60_days':'60 days','90_plus_days':'90+ days'},
-    fico:{lt_620:'< 620','620_679':'620–679','680_719':'680–719','720_759':'720–759','760_plus':'760+'},
-    experience:{'0':'First deal','1_2':'1–2 deals','3_9':'3–9 deals','10_plus':'10+ deals'},
+    fico:{lt_620:'< 620','620_679':'620-679','680_719':'680-719','720_759':'720-759','760_plus':'760+'},
+    experience:{'0':'First deal','1_2':'1-2 deals','3_9':'3-9 deals','10_plus':'10+ deals'},
     exit_strategy:{sell:'Sell',refi_dscr:'Refi to DSCR',refi_conventional:'Refi to bank / perm',hold:'Hold'},
     occupancy:{investment:'Investment / business purpose',owner_occupied:'Owner-occupied'}
   };
@@ -712,16 +715,16 @@ JSON with the field names works too.'></textarea>
       ['Credit', lbl('fico', val('fico'))],
       ['Borrower', val('borrower_name')]
     ];
-    $('#tRows').innerHTML = rows.map(([k, v]) => `<div class="row"><dt>${k}</dt><dd class="${v ? '' : 'empty'}">${v ? esc(v) : '—'}</dd></div>`).join('');
+    $('#tRows').innerHTML = rows.map(([k, v]) => `<div class="row"><dt>${k}</dt><dd class="${v ? '' : 'empty'}">${v ? esc(v) : '-'}</dd></div>`).join('');
     const m = metrics();
-    const pct = x => x == null ? '—' : (x * 100).toFixed(1) + '%';
-    const setM = (id, txt) => { const el = $(id); el.textContent = txt; el.classList.toggle('na', txt === '—'); };
+    const pct = x => x == null ? '-' : (x * 100).toFixed(1) + '%';
+    const setM = (id, txt) => { const el = $(id); el.textContent = txt; el.classList.toggle('na', txt === '-'); };
     setM('#mLtv', pct(m.ltv));
     if (m.ltc != null) { $('#mLtcL').textContent = 'LTC'; setM('#mLtc', pct(m.ltc)); }
     else if (m.arv_ltv != null) { $('#mLtcL').textContent = 'ARV-LTV'; setM('#mLtc', pct(m.arv_ltv)); }
-    else { $('#mLtcL').textContent = 'LTC'; setM('#mLtc', '—'); }
+    else { $('#mLtcL').textContent = 'LTC'; setM('#mLtc', '-'); }
     if (m.dscr == null && m.ltc != null && m.arv_ltv != null) { $('#mDscrL').textContent = 'ARV-LTV'; setM('#mDscr', pct(m.arv_ltv)); }
-    else { $('#mDscrL').textContent = 'DSCR*'; setM('#mDscr', m.dscr == null ? '—' : m.dscr.toFixed(2) + 'x'); }
+    else { $('#mDscrL').textContent = 'DSCR*'; setM('#mDscr', m.dscr == null ? '-' : m.dscr.toFixed(2) + 'x'); }
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -834,7 +837,7 @@ JSON with the field names works too.'></textarea>
   function sheetText(d, id) {
     const L = [];
     const line = (k, v) => { if (v !== undefined && v !== null && v !== '') L.push((k + ':').padEnd(16) + v); };
-    L.push('DOL CAPITAL SOLUTIONS — DEAL SHEET', id + ' · ' + new Date().toLocaleString('en-US'), '─'.repeat(44));
+    L.push('DOL CAPITAL SOLUTIONS - DEAL SHEET', id + ' · ' + new Date().toLocaleString('en-US'), '─'.repeat(44));
     line('Product', lbl('loan_type', d.loan_type)); line('Purpose', lbl('purpose', d.purpose));
     line('Asset', lbl('property_type', d.property_type));
     line('Occupancy', lbl('occupancy', d.occupancy));
