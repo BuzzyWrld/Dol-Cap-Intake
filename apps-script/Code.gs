@@ -13,6 +13,22 @@
 
 // Extra inboxes go in Project Settings > Script properties > NOTIFY_EXTRA (comma separated), never in this public file.
 /** Who gets deal, signup, upload and payout alerts: Settings tab > alert_emails (comma separated), plus Script property NOTIFY_EXTRA. */
+/** Every email goes through here so partners see the DOL address, not the script owner's (Settings > send_from). */
+let aliases_ = null;
+function mail_(m) {
+  let from = '';
+  try { from = String(settings_().send_from || '').trim().toLowerCase(); } catch (_) {}
+  if (from) {
+    try {
+      if (aliases_ === null) aliases_ = GmailApp.getAliases().map(a => String(a).toLowerCase());
+      if (aliases_.indexOf(from) >= 0) {
+        GmailApp.sendEmail(m.to, m.subject, m.body, {from: from, name: m.name || 'DOL Capital Solutions', replyTo: m.replyTo || from});
+        return;
+      }
+    } catch (err) { console.error(err); }
+  }
+  MailApp.sendEmail(Object.assign({name: 'DOL Capital Solutions'}, m));
+}
 function notifyTo_() {
   let list = '';
   try { list = String(settings_().alert_emails || ''); } catch (_) {}
@@ -224,6 +240,13 @@ function doPost(e) {
     if (a === 'signup') return json_(signup_(p));
     if (a === 'login_start') return json_(loginStart_(p));
     if (a === 'login_verify') return json_(loginVerify_(p));
+    if (a === 'admin_start') return json_(adminStart_(p));
+    if (a === 'admin_verify') return json_(adminVerify_(p));
+    if (String(a).indexOf('admin_') === 0) {
+      const who = adminByKey_(p.key);
+      if (!who) return json_({ok: false, error: 'invalid_key'});
+      return json_(admin_(who, a, p));
+    }
     const rep = repByKey_(p.key);
     if (!rep) return json_({ok: false, error: 'invalid_key'});
     if (a === 'me') return json_({ok: true, rep: publicRep_(rep), portal_url: PORTAL_URL, form_url: FORM_URL, terms: publicTerms_()});
@@ -285,13 +308,13 @@ function submit_(p) {
   if (d.rep_id) who += '\nPortal rep: ' + d.rep_id + (d.parent_rep_id ? ' (brought on by ' + d.parent_rep_id + ')' : '');
   else if (d.referred_by) who += '\nReferred by: ' + d.referred_by;
   try {
-    MailApp.sendEmail({to: notifyTo_(), replyTo: d.iso_email, subject: dealSubject_(d),
+    mail_({to: notifyTo_(), replyTo: d.iso_email, subject: dealSubject_(d),
       body: (p.deal_sheet || JSON.stringify(d, null, 2)) + who + '\n\nCRM row ' + row + ': ' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
   } catch (mailErr) { console.error(mailErr); }
   if (!d.rep_id && yes_(settings_().email_iso_receipt) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.iso_email)) && onceFor_('rc_' + hash_(String(d.iso_email).toLowerCase()), 21600) && budget_('receipt', 25)) {
     const q = ['signup=1', 'email=' + encodeURIComponent(d.iso_email), 'name=' + encodeURIComponent(d.iso_name || ''), 'company=' + encodeURIComponent(d.iso_company || '')].join('&');
     try {
-      MailApp.sendEmail({to: d.iso_email, replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions', subject: 'Deal received: ' + d.deal_id,
+      mail_({to: d.iso_email, replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions', subject: 'Deal received: ' + d.deal_id,
         body: 'We received your deal ' + d.deal_id + '. You will hear back within 24 hours.\n\nTrack it live in your partner portal:\n' + PORTAL_URL + '#' + q});
     } catch (mailErr) { console.error(mailErr); }
   }
@@ -348,7 +371,7 @@ function join_(p) {
     'Status': 'Pending', 'Created': new Date(), 'Notes': 'Joined via ' + parent['Name'] + "'s link"};
   sh.appendRow(safeRow_(headers_(sh).map(h => row[h] !== undefined ? row[h] : '')));
   try {
-    MailApp.sendEmail({to: notifyTo_(), subject: 'New ISO signup: ' + name + ' (via ' + parent['Name'] + ')',
+    mail_({to: notifyTo_(), subject: 'New ISO signup: ' + name + ' (via ' + parent['Name'] + ')',
       body: name + (row['Company'] ? ' · ' + row['Company'] : '') + '\n' + email + (row['Phone'] ? ' · ' + row['Phone'] : '') +
         '\nBrought on by: ' + parent['Name'] + ' (' + parent['Rep ID'] + ')' +
         '\n\nTo approve: open the Reps tab, click their row, then DOL Portal > Approve selected rep and send link.\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
@@ -380,7 +403,7 @@ function signup_(p) {
   sh.appendRow(safeRow_(headers_(sh).map(h => row[h] !== undefined ? row[h] : '')));
   sendCode_(email);
   try {
-    MailApp.sendEmail({to: notifyTo_(), subject: 'New partner signup: ' + name + (viaParent ? ' (via ' + parent['Name'] + ')' : ''),
+    mail_({to: notifyTo_(), subject: 'New partner signup: ' + name + (viaParent ? ' (via ' + parent['Name'] + ')' : ''),
       body: name + (row['Company'] ? ' · ' + row['Company'] : '') + '\n' + email + (row['Phone'] ? ' · ' + row['Phone'] : '') +
         '\n\nTheir account opens when they enter the emailed code. To block someone, set Status to Paused on the Reps tab.\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
   } catch (mailErr) { console.error(mailErr); }
@@ -445,7 +468,7 @@ function claim_(rep, p) {
   cs.appendRow(safeRow_([new Date(), 'C' + Utilities.getUuid().slice(0, 6).toUpperCase(), rep['Rep ID'], rep['Name'], 'Submitter', row['Deal ID'],
     String(p.note || '').slice(0, 300), ev, 'Pending', contested ? 'Contested: another partner also claims this deal' : '', '']));
   setCells_(sh, row._row, {'Attribution status': contested ? 'Disputed' : 'Claim pending'});
-  try { MailApp.sendEmail({to: notifyTo_(), subject: 'Deal claim: ' + rep['Name'] + ' says ' + row['Deal ID'] + ' is theirs' + (contested ? ' (DISPUTED)' : ''),
+  try { mail_({to: notifyTo_(), subject: 'Deal claim: ' + rep['Name'] + ' says ' + row['Deal ID'] + ' is theirs' + (contested ? ' (DISPUTED)' : ''),
     body: ev + '\n\nApprove or reject on the Claims tab (Status column).\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()}); } catch (err) { console.error(err); }
   return {ok: true, pending: true, disputed: contested};
 }
@@ -461,7 +484,7 @@ function connections_(rep, p) {
     cs.appendRow(safeRow_([now, 'C' + Utilities.getUuid().slice(0, 6).toUpperCase(), rep['Rep ID'], rep['Name'], 'Forwarded to', '', to, '', 'Pending', '', ''])); }
   if (Object.keys(upd).length) {
     setCells_(rs, rep._row, upd);
-    try { MailApp.sendEmail({to: notifyTo_(), subject: 'Partner connections: ' + rep['Name'],
+    try { mail_({to: notifyTo_(), subject: 'Partner connections: ' + rep['Name'],
       body: (by ? 'Says referred by: ' + by + '\n' : '') + (to ? 'Says forwarded the form to: ' + to + '\n' : '') + '\nApprove on the Claims tab.\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()}); } catch (err) { console.error(err); }
   }
   return {ok: true};
@@ -573,7 +596,7 @@ function issueLink_(sh, rep, sendEmail) {
   let mailed = false;
   if (sendEmail && rep['Email']) {
     try {
-      MailApp.sendEmail({to: rep['Email'], replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions',
+      mail_({to: rep['Email'], replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions',
         subject: 'Your DOL Capital Solutions ISO portal',
         body: 'Hi ' + String(rep['Name']).split(' ')[0] + ',\n\nHere is your private portal link. Bookmark it and do not share it: anyone with it can see your pipeline.\n\n' + link +
           '\n\nSubmit deals, track their status, and grab your referral link to bring on other ISOs.\n\nDOL Capital Solutions'});
@@ -694,6 +717,8 @@ const SETTING_DEFAULTS = [
   ['notify_partners', 'Yes', 'Yes = email portal partners when a deal\'s status changes or Needs is filled in.'],
   ['agreement_version', '2026', 'Version partners accept in the portal.'],
   ['alert_emails', 'contact@dolcapsolutions.com, mani@dolcapsolutions.com, ryan@dolcapsolutions.com', 'Who gets deal, signup, upload and payout alerts. Comma separated. Add or remove addresses here; no code change needed.'],
+  ['admin_emails', 'mani@dolcapsolutions.com, ryan@dolcapsolutions.com', 'Who can sign in to the master portal (intake.dolcapsolutions.com/admin). Comma separated. Add other inboxes here, never in the code. Removing an address signs it out on its next request.'],
+  ['send_from', 'contact@dolcapsolutions.com', 'Address every portal email comes from. Must be a verified "Send mail as" alias in the Gmail of the account that owns this script; if it is not, emails fall back to that account\'s own address.'],
   ['email_iso_receipt', 'Yes', 'Yes = email a receipt with a "track it in your portal" link to anyone who submits on the public form.']
 ];
 
@@ -795,7 +820,7 @@ function notifyPartner_(row, status) {
   if (!rep || !rep['Email']) return;
   const needs = needsList_(row['Needs']);
   try {
-    MailApp.sendEmail({to: rep['Email'], replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions',
+    mail_({to: rep['Email'], replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions',
       subject: row['Deal ID'] + ': ' + status,
       body: 'Hi ' + String(rep['Name']).split(' ')[0] + ',\n\n' + row['Deal ID'] + ' (' + (row['Product'] || 'deal') + (row['City'] ? ', ' + row['City'] : '') + ') is now: ' + status + '.\n' +
         (row['Rep update'] ? '\n' + row['Rep update'] + '\n' : '') +
@@ -846,7 +871,7 @@ function upload_(rep, p) {
   const need = String(p.need || '').slice(0, 200);
   uploadsSheet_().appendRow(safeRow_([new Date(), rep['Rep ID'], deal ? deal['Deal ID'] : '', UPLOAD_KINDS[kind], need, file.getName(), file.getUrl()]));
   try {
-    MailApp.sendEmail({to: notifyTo_(), subject: 'Upload from ' + rep['Name'] + ': ' + (deal ? deal['Deal ID'] : UPLOAD_KINDS[kind]),
+    mail_({to: notifyTo_(), subject: 'Upload from ' + rep['Name'] + ': ' + (deal ? deal['Deal ID'] : UPLOAD_KINDS[kind]),
       body: rep['Name'] + ' (' + rep['Rep ID'] + ') uploaded ' + file.getName() + (need ? '\nFor: ' + need : '') + '\n' + file.getUrl() +
         (kind === 'deal' ? '\n\nWhen it checks out, delete the item from the deal\'s Needs cell.' : '\n\nWhen it checks out, mark ' + {w9: 'W-9', id: 'ID', bank: 'Bank'}[kind] + ' verified = Yes on the Reps tab.')});
   } catch (err) { console.error(err); }
@@ -858,7 +883,7 @@ function upload_(rep, p) {
 function acceptAgreement_(rep) {
   const S = settings_(), sh = repsSheet_();
   setCells_(sh, rep._row, {'Agreement accepted': new Date(), 'Agreement version': String(S.agreement_version)});
-  try { MailApp.sendEmail({to: notifyTo_(), subject: rep['Name'] + ' accepted the Referral Partner Agreement (' + S.agreement_version + ')',
+  try { mail_({to: notifyTo_(), subject: rep['Name'] + ' accepted the Referral Partner Agreement (' + S.agreement_version + ')',
     body: 'Recorded on the Reps tab. Keep the countersigned copy on file.'}); } catch (err) { console.error(err); }
   return {ok: true, rep: publicRep_(records_(sh).filter(r => r._row === rep._row)[0])};
 }
@@ -968,7 +993,7 @@ function requestPayout_(rep) {
   lines.forEach(l => { const r = rows.filter(x => x['Payout ID'] === l['Payout ID'])[0]; if (r) setCells_(sh, r._row, {'Admin note': stamp}); });
   const total = Math.round(lines.reduce((s, l) => s + (num_(l['Amount']) || 0), 0) * 100) / 100;
   try {
-    MailApp.sendEmail({to: notifyTo_(), subject: 'Payout request: ' + rep['Name'] + ' $' + total.toFixed(2),
+    mail_({to: notifyTo_(), subject: 'Payout request: ' + rep['Name'] + ' $' + total.toFixed(2),
       body: rep['Name'] + ' (' + rep['Rep ID'] + ') requested payment of ' + lines.length + ' payable line(s):\n\n' +
         lines.map(l => l['Payout ID'] + '  ' + l['Type'] + '  $' + (num_(l['Amount']) || 0).toFixed(2)).join('\n') +
         '\n\nPay by the method on file, then fill Paid date and Paid ref on the Payouts tab.\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
@@ -995,14 +1020,14 @@ function budget_(name, max) {
   cache.put(k, String(n + 1), 21600); return true;
 }
 function onceFor_(k, ttl) { const c = CacheService.getScriptCache(); if (c.get(k)) return false; c.put(k, '1', ttl); return true; }
-function sendCode_(email) {
-  const cache = CacheService.getScriptCache(), h = hash_(email);
+function sendCode_(email, ns) {
+  const cache = CacheService.getScriptCache(), h = hash_((ns ? ns + '|' : '') + email);
   if (!cache.get('lc_cool_' + h) && Number(cache.get('lf_' + h) || 0) < 10 && budget_('code', 60)) {
     const code = String(100000 + Math.floor(Math.random() * 900000));
     cache.put('lc_' + h, JSON.stringify({h: hash_(code), n: 0}), 600);
     cache.put('lc_cool_' + h, '1', 60);
     try {
-      MailApp.sendEmail({to: email, replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions', subject: 'Your portal code: ' + code,
+      mail_({to: email, replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions', subject: (ns === 'admin' ? 'Your DOL master portal code: ' : 'Your portal code: ') + code,
         body: 'Your DOL Capital Solutions portal sign-in code is ' + code + '. It expires in 10 minutes.\n\nIf you did not ask for it, ignore this email.'});
     } catch (err) { console.error(err); }
   }
@@ -1063,3 +1088,191 @@ function menuRecalcPayouts() {
   SpreadsheetApp.getUi().alert(n + ' payout line(s) recalculated. To record a payment, fill Paid date (and Paid ref) on the Payouts tab.');
 }
 function menuSettings() { settings_(); SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SETTINGS_SHEET).activate(); }
+
+
+/* =====================================================================
+ * Master portal for DOL (intake.dolcapsolutions.com/admin).
+ * Sign-in: emailed 6-digit code, only for addresses in Settings > admin_emails
+ * (plus Script property ADMIN_EXTRA). Allowlist is re-checked on every request.
+ * Every change is written to the Admin log tab.
+ * ===================================================================== */
+
+const ADMIN_LOG_SHEET = 'Admin log';
+const ADMIN_DEAL_FIELDS = {status: 'Status', next_step: 'Next step', needs: 'Needs', rep_update: 'Rep update', hold_reason: 'Hold reason',
+  lender: 'Lender', tier: 'Tier', bp_verified: 'Business purpose', docs_complete: 'Docs complete',
+  fee_client: 'Fee collected (client)', fee_lender: 'Fee from lender', fee_date: 'Fee collected date', refund_date: 'Client refund date',
+  attr_status: 'Attribution status', attr_note: 'Attribution note', rep_id: 'Rep ID'};
+const ADMIN_DATE_FIELDS = {fee_date: 1, refund_date: 1};
+const ADMIN_YES_FIELDS = {bp_verified: 1, docs_complete: 1};
+
+function adminEmails_() {
+  let list = '';
+  try { list = String(settings_().admin_emails || ''); } catch (_) {}
+  try { list += ',' + (PropertiesService.getScriptProperties().getProperty('ADMIN_EXTRA') || ''); } catch (_) {}
+  return list.split(/[,;\s]+/).map(x => x.trim().toLowerCase()).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+}
+function adminStart_(p) {
+  const email = String(p.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return {ok: false, error: 'email'};
+  if (adminEmails_().indexOf(email) >= 0) sendCode_(email, 'admin');
+  return {ok: true}; // same answer either way
+}
+function adminVerify_(p) {
+  const email = String(p.email || '').trim().toLowerCase(), code = String(p.code || '').replace(/\D/g, '');
+  const cache = CacheService.getScriptCache(), h = hash_('admin|' + email);
+  const entry = JSON.parse(cache.get('lc_' + h) || 'null'), fails = Number(cache.get('lf_' + h) || 0);
+  if (fails >= 10) return {ok: false, error: 'too_many'};
+  if (!entry) return {ok: false, error: 'expired'};
+  if (entry.n >= 5) { cache.remove('lc_' + h); return {ok: false, error: 'too_many'}; }
+  if (hash_(code) !== entry.h) { entry.n++; cache.put('lc_' + h, JSON.stringify(entry), 600); cache.put('lf_' + h, String(fails + 1), 21600); return {ok: false, error: 'bad_code'}; }
+  cache.remove('lc_' + h); cache.remove('lf_' + h);
+  if (adminEmails_().indexOf(email) < 0) return {ok: false, error: 'expired'};
+  const props = PropertiesService.getScriptProperties(), all = props.getProperties(), now = Date.now();
+  Object.keys(all).forEach(k => { if (k.indexOf('adm_') !== 0) return; let v = null; try { v = JSON.parse(all[k]); } catch (_) {} if (!v || v.exp < now) props.deleteProperty(k); });
+  const key = 'a.' + newKey_();
+  props.setProperty('adm_' + hash_(key), JSON.stringify({email: email, exp: now + 14 * 864e5}));
+  adminLog_(email, 'Signed in', '', '');
+  return {ok: true, key: key, email: email};
+}
+function adminByKey_(key) {
+  if (!key || String(key).indexOf('a.') !== 0 || String(key).length < 32) return null;
+  const s = JSON.parse(PropertiesService.getScriptProperties().getProperty('adm_' + hash_(key)) || 'null');
+  if (!s || s.exp < Date.now() || adminEmails_().indexOf(s.email) < 0) return null;
+  return s.email;
+}
+function adminLog_(who, action, target, detail) {
+  tab_(ADMIN_LOG_SHEET, ['Time', 'Admin', 'Action', 'Target', 'Detail']).appendRow(safeRow_([new Date(), who, action, target || '', String(detail || '').slice(0, 2000)]));
+}
+
+function admin_(who, a, p) {
+  if (a === 'admin_overview') return adminOverview_(who);
+  if (a === 'admin_update_deal') return adminUpdateDeal_(who, p);
+  if (a === 'admin_claim') return adminClaim_(who, p);
+  if (a === 'admin_rep') return adminRep_(who, p);
+  if (a === 'admin_payout') return adminPayout_(who, p);
+  if (a === 'admin_signout') { PropertiesService.getScriptProperties().deleteProperty('adm_' + hash_(p.key)); return {ok: true}; }
+  return {ok: false, error: 'unknown_action'};
+}
+
+function adminOverview_(who) {
+  const sh = sheet_(); ensureHeaders_(sh);
+  const reps = records_(repsSheet_()), names = {}; reps.forEach(r => { names[r['Rep ID']] = r['Name']; });
+  const now = Date.now();
+  const deals = records_(sh).filter(r => r['Deal ID']).map(r => {
+    const upd = new Date(r['Status updated'] || r['Received']);
+    const open = !/^(Closed|Dead)$/.test(String(r['Status']));
+    return {id: r['Deal ID'], received: iso_(r['Received']), status: String(r['Status'] || 'New'), partner_status: repStatus_(r),
+      status_updated: iso_(r['Status updated'] || r['Received']), stale: open && !isNaN(upd) && now - upd > 5 * 864e5,
+      next_step: r['Next step'] || '', needs: String(r['Needs'] || ''), rep_update: r['Rep update'] || '', lender: r['Lender'] || '',
+      product: r['Product'] || '', purpose: r['Purpose'] || '', asset: r['Asset'] || '', address: r['Address'] || '', city: r['City'] || '', state: r['State'] || '',
+      amount: num_(r['Loan amount']), value: num_(r['Value']), borrower: r['Borrower'] || '', credit: r['Credit'] || '', occupancy: r['Occupancy'] || '',
+      iso: r['ISO'] || '', iso_company: r['ISO company'] || '', iso_email: r['ISO email'] || '', iso_phone: r['ISO phone'] || '',
+      rep_id: r['Rep ID'] || '', rep_name: names[r['Rep ID']] || '', submitted_via: r['Submitted via'] || '', source: r['Source'] || '',
+      attribution: r['Attribution'] || '', attr_status: r['Attribution status'] || '', attr_note: r['Attribution note'] || '',
+      hold_reason: r['Hold reason'] || '', dup_of: r['Possible duplicate'] || '', tier: r['Tier'] || '',
+      bp_verified: yes_(r['Business purpose']), docs_complete: yes_(r['Docs complete']),
+      fee_client: num_(r['Fee collected (client)']), fee_lender: num_(r['Fee from lender']),
+      fee_date: iso_(r['Fee collected date']), refund_date: iso_(r['Client refund date']),
+      notes: String(r['Notes'] || '').slice(0, 1500), docs_link: r['Docs link'] || '', docs_folder: r['Docs folder'] || '',
+      uploads: uploadsFor_(r['Deal ID']), pay_gate: gate_(r)};
+  }).sort((x, y) => String(y.received).localeCompare(String(x.received)));
+  const repOut = reps.map(r => ({rep_id: r['Rep ID'], name: r['Name'] || '', company: r['Company'] || '', email: r['Email'] || '', phone: r['Phone'] || '',
+    status: r['Status'] || '', parent: r['Parent rep ID'] || '', parent_name: names[r['Parent rep ID']] || '', created: iso_(r['Created']),
+    agreement: iso_(r['Agreement accepted']), w9: yes_(r['W-9 verified']), id: yes_(r['ID verified']), bank: yes_(r['Bank verified']), ready: repReady_(r),
+    says_referred_by: r['Says referred by'] || '', says_forwarded_to: r['Says forwarded to'] || '', notes: r['Notes'] || '',
+    deals: deals.filter(d => d.rep_id === r['Rep ID']).length}));
+  const claims = records_(claimsSheet_()).map(c => ({id: c['Claim ID'], time: iso_(c['Time']), rep_id: c['Rep ID'], partner: c['Partner'], type: c['Type'],
+    deal_id: c['Deal ID'], detail: c['Detail'] || '', evidence: c['Evidence'] || '', status: c['Status'] || '', note: c['DOL note'] || '', applied: iso_(c['Applied'])}))
+    .sort((x, y) => (x.status === 'Pending' ? 0 : 1) - (y.status === 'Pending' ? 0 : 1) || String(y.time).localeCompare(String(x.time)));
+  const payouts = recalcPayouts_().map(o => ({id: o['Payout ID'], rep_id: o['Rep ID'], partner: o['Partner'], type: o['Type'], deal_id: o['Deal ID'],
+    client: o['Client'], amount: num_(o['Amount']) || 0, status: o['Status'], reason: o['Reason'], payable: iso_(o['Payable date']),
+    paid: iso_(o['Paid date']), paid_ref: o['Paid ref'] || '', requested: /^Payout requested/.test(String(o['Admin note'] || ''))}));
+  const open = deals.filter(d => !/^(Closed|Dead)$/.test(d.status));
+  const sum = list => list.reduce((s, d) => s + (d.amount || 0), 0);
+  return {ok: true, me: who, statuses: STATUSES, partner_statuses: REP_STATUS, deals: deals, reps: repOut, claims: claims, payouts: payouts,
+    totals: {open: open.length, open_volume: sum(open), stale: open.filter(d => d.stale).length, needs: open.filter(d => d.needs.trim()).length,
+      holds: open.filter(d => d.hold_reason).length, dups: deals.filter(d => d.dup_of && !/^Dead$/.test(d.status)).length,
+      claims: claims.filter(c => c.status === 'Pending').length, payable: payouts.filter(x => x.status === 'Payable').reduce((s, x) => s + x.amount, 0),
+      pending_reps: repOut.filter(r => r.status === 'Pending').length}};
+}
+
+function adminUpdateDeal_(who, p) {
+  const sh = sheet_(); ensureHeaders_(sh);
+  const id = String(p.deal_id || '').trim().toUpperCase();
+  const row = records_(sh).filter(r => String(r['Deal ID']).toUpperCase() === id)[0];
+  if (!row) return {ok: false, error: 'not_found'};
+  const f = p.fields || {}, upd = {}, changed = [];
+  for (const k in f) {
+    if (!ADMIN_DEAL_FIELDS[k]) continue;
+    let v = f[k] == null ? '' : String(f[k]).trim().slice(0, 2000);
+    if (k === 'status' && STATUSES.indexOf(v) < 0) return {ok: false, error: 'bad_status'};
+    if (k === 'rep_id' && v && !records_(repsSheet_()).some(r => r['Rep ID'] === v)) return {ok: false, error: 'bad_rep'};
+    if (k === 'tier' && v && !/^[123]$/.test(v)) return {ok: false, error: 'bad_tier'};
+    if ((k === 'fee_client' || k === 'fee_lender') && v) { const n = num_(v); if (n == null || n < 0) return {ok: false, error: 'bad_amount'}; v = n; }
+    if (ADMIN_DATE_FIELDS[k] && v) { const d = new Date(v + (/^\d{4}-\d{2}-\d{2}$/.test(v) ? 'T12:00:00' : '')); if (isNaN(d)) return {ok: false, error: 'bad_date'}; v = d; }
+    if (ADMIN_YES_FIELDS[k]) v = yes_(v) ? 'Yes' : '';
+    const col = ADMIN_DEAL_FIELDS[k], before = row[col];
+    if (String(iso_(before)) === String(iso_(v))) continue;
+    upd[col] = v; changed.push(col + ': ' + iso_(before) + ' -> ' + iso_(v));
+  }
+  if (!changed.length) return {ok: true, unchanged: true};
+  const beforePartner = repStatus_(row);
+  if (upd['Status'] !== undefined || upd['Needs'] !== undefined || upd['Rep update'] !== undefined) upd['Status updated'] = new Date();
+  if (upd['Rep ID'] && upd['Attribution status'] === undefined) upd['Attribution status'] = 'Verified (DOL assigned)';
+  setCells_(sh, row._row, upd);
+  const after = records_(sh).filter(r => r._row === row._row)[0], nowPartner = repStatus_(after);
+  if (nowPartner !== beforePartner) { logEvent_(after['Deal ID'], nowPartner, ''); notifyPartner_(after, nowPartner); }
+  else if (upd['Needs'] && needsList_(upd['Needs']).length) notifyPartner_(after, 'Action needed');
+  if (['Fee collected (client)', 'Fee from lender', 'Fee collected date', 'Client refund date', 'Tier', 'Business purpose', 'Docs complete', 'Hold reason', 'Rep ID', 'Attribution status'].some(c => c in upd)) {
+    try { recalcPayouts_(); } catch (err) { console.error(err); }
+  }
+  adminLog_(who, 'Deal edit', id, changed.join('\n'));
+  return {ok: true, changed: changed.length};
+}
+
+function adminClaim_(who, p) {
+  const decision = String(p.decision || '');
+  if (decision !== 'Approved' && decision !== 'Rejected') return {ok: false, error: 'bad_decision'};
+  const cs = claimsSheet_(), c = records_(cs).filter(x => x['Claim ID'] === String(p.claim_id || ''))[0];
+  if (!c) return {ok: false, error: 'not_found'};
+  if (c['Status'] !== 'Pending') return {ok: false, error: 'already_decided'};
+  const upd = {'Status': decision}; if (p.note) upd['DOL note'] = String(p.note).slice(0, 300);
+  setCells_(cs, c._row, upd);
+  applyClaims_();
+  adminLog_(who, 'Claim ' + decision, c['Claim ID'], (c['Type'] || '') + ' ' + (c['Deal ID'] || '') + ' by ' + (c['Partner'] || '') + (p.note ? '\n' + p.note : ''));
+  return {ok: true};
+}
+
+function adminRep_(who, p) {
+  const rs = repsSheet_(), rep = records_(rs).filter(r => r['Rep ID'] === String(p.rep_id || ''))[0];
+  if (!rep) return {ok: false, error: 'not_found'};
+  const f = p.fields || {}, upd = {};
+  if ('status' in f) { if (REP_STATUSES.indexOf(String(f.status)) < 0) return {ok: false, error: 'bad_status'}; upd['Status'] = String(f.status); }
+  if ('w9' in f) upd['W-9 verified'] = yes_(f.w9) ? 'Yes' : '';
+  if ('id' in f) upd['ID verified'] = yes_(f.id) ? 'Yes' : '';
+  if ('bank' in f) upd['Bank verified'] = yes_(f.bank) ? 'Yes' : '';
+  if ('parent' in f) {
+    const pid = String(f.parent || '').trim();
+    if (pid && (pid === rep['Rep ID'] || !records_(rs).some(r => r['Rep ID'] === pid))) return {ok: false, error: 'bad_parent'};
+    upd['Parent rep ID'] = pid;
+  }
+  if ('notes' in f) upd['Notes'] = String(f.notes || '').slice(0, 1000);
+  if (!Object.keys(upd).length) return {ok: true, unchanged: true};
+  setCells_(rs, rep._row, upd);
+  if ('W-9 verified' in upd || 'ID verified' in upd || 'Bank verified' in upd || 'Parent rep ID' in upd) { try { recalcPayouts_(); } catch (err) { console.error(err); } }
+  adminLog_(who, 'Partner edit', rep['Rep ID'], Object.keys(upd).map(k => k + ': ' + upd[k]).join('\n'));
+  return {ok: true};
+}
+
+function adminPayout_(who, p) {
+  const ref = String(p.paid_ref || '').trim().slice(0, 120);
+  if (!ref) return {ok: false, error: 'ref_required'};
+  const line = recalcPayouts_().filter(o => o['Payout ID'] === String(p.payout_id || ''))[0];
+  if (!line) return {ok: false, error: 'not_found'};
+  if (line['Status'] !== 'Payable') return {ok: false, error: 'not_payable'};
+  const ps = payoutsSheet_(), row = records_(ps).filter(o => o['Payout ID'] === line['Payout ID'])[0];
+  setCells_(ps, row._row, {'Paid date': new Date(), 'Paid ref': ref});
+  recalcPayouts_();
+  adminLog_(who, 'Marked paid', line['Payout ID'], '$' + (num_(line['Amount']) || 0).toFixed(2) + ' to ' + line['Partner'] + ', ref ' + ref);
+  return {ok: true};
+}
