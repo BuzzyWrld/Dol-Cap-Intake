@@ -181,6 +181,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 .nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 30px 26px;border-top:1px solid var(--line);background:rgba(0,0,0,.15)}
 .nav .kbd{font-size:12px;color:var(--dim)}
 .nav .kbd b{font-family:var(--mono);font-weight:500;border:1px solid var(--line2);border-radius:5px;padding:1px 6px;color:var(--muted)}
+a.btn{text-decoration:none}
 .btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:12px;font-weight:700;font-size:14px;letter-spacing:.4px;transition:.18s}
 .btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
 .btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#141210;box-shadow:0 10px 26px -10px rgba(201,162,74,.6)}
@@ -283,6 +284,10 @@ body.embed .grid{padding-bottom:8px}
   body *{visibility:hidden} .sheet,.sheet *{visibility:visible}
   .sheet{position:absolute;inset:0;max-height:none;border:0;color:#000;background:#fff}
 }
+/* centered titles (Buzzy, Dec 14). Inputs and option tiles stay left for fast scanning. */
+.hero{flex-direction:column;align-items:center;text-align:center}
+.sh{justify-content:center;text-align:center}
+.done{text-align:center}.done .seal{margin-left:auto;margin-right:auto}.done .actions{justify-content:center}.done .sheet{text-align:left}
 </style>
 </head>
 <body>
@@ -565,6 +570,7 @@ body.embed .grid{padding-bottom:8px}
         <p>You'll hear back with an indication within 24 hours. Copy the deal sheet below for your records.</p>
         <div class="sheet" id="sheet"></div>
         <div class="actions">
+          <a class="btn gold" id="trackLink" href="portal#signup=1" hidden>Track It In Your Portal</a>
           <button type="button" class="btn gold" id="copySheet"><svg><use href="#i-paste"/></svg>Copy deal sheet</button>
           <button type="button" class="btn ghost" onclick="window.print()">Print / PDF</button>
           <button type="button" class="btn ghost" id="another">Submit another deal</button>
@@ -882,6 +888,11 @@ JSON with the field names works too.'></textarea>
     }
     steps.forEach(s => s.classList.remove('on')); document.body.classList.remove('all');
     $('#nav').style.display = 'none'; $('#done').classList.add('on');
+    const tl = $('#trackLink');
+    if (ok && !document.body.classList.contains('embed')) {
+      tl.href = 'portal#' + new URLSearchParams({signup: '1', email: d.iso_email || '', name: d.iso_name || '', company: d.iso_company || '', phone: d.iso_phone || ''}).toString();
+      tl.hidden = false; $('#copySheet').className = 'btn ghost';
+    } else tl.hidden = true;
     railBtns.forEach(b => { b.classList.remove('on'); b.classList.add('done'); }); $('#bar').style.width = '100%';
     $('#done').scrollIntoView({behavior:'smooth', block:'start'});
     if (window.__dolNotify) window.__dolNotify({type: 'dol:submitted', ok, deal_id: id});
@@ -893,7 +904,7 @@ JSON with the field names works too.'></textarea>
     const keep = {}; $$('[data-remember]').forEach(i => keep[i.name] = i.value);
     form.reset(); Object.entries(keep).forEach(([k, v]) => form.elements[k].value = v);
     sent = false; $('#done').classList.remove('on'); $('#nav').style.display = ''; $('#tId').textContent = 'DRAFT';
-    $('#done h2').textContent = 'Deal received.';
+    $('#done h2').textContent = 'Deal received.'; $('#trackLink').hidden = true; $('#copySheet').className = 'btn gold';
     if (allMode) document.body.classList.add('all');
     applyShow(); renderTicket(); show(0);
   });

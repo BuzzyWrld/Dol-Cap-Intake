@@ -234,7 +234,7 @@ details.terms ul{margin:12px 0 0 18px;display:flex;flex-direction:column;gap:6px
   .tbar button.on{color:var(--gold2)}
   .tbar button .dot{position:absolute;top:6px;right:calc(50% - 16px)}
   .tbar button.sub{color:#141210}
-  .tbar button.sub svg{width:44px;height:44px;padding:11px;margin-top:-18px;border-radius:14px;background:linear-gradient(180deg,var(--gold2),var(--gold));box-shadow:0 10px 24px -8px rgba(232,201,122,.6);stroke:#141210;stroke-width:2}
+  .tbar button.sub svg{width:34px;height:34px;padding:8px;margin-top:-6px;border-radius:11px;background:linear-gradient(180deg,var(--gold2),var(--gold));box-shadow:0 6px 16px -8px rgba(232,201,122,.6);stroke:#141210;stroke-width:2}
   .tbar button.sub span{color:var(--muted)}
   .tbar button.sub.on span{color:var(--gold2)}
   .figs{grid-template-columns:1fr 1fr}
@@ -254,6 +254,21 @@ details.terms ul{margin:12px 0 0 18px;display:flex;flex-direction:column;gap:6px
   .head{margin-bottom:20px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* centered layout (Buzzy, Dec 14). Two-sided rows (deal cards, payouts, partners, checks) keep label left and value right. */
+.head{flex-direction:column;align-items:center;text-align:center}
+.fig,.fig:first-child{text-align:center;padding-left:12px;padding-right:12px}
+.seg{display:flex;width:fit-content;margin-left:auto;margin-right:auto}
+.down h2,.sec h2,.sub2,.empty{text-align:center}
+.bal{text-align:center}.bal .acts{justify-content:center;flex-direction:column}
+.mini div{text-align:center}
+details.terms summary{justify-content:center}
+.inv{text-align:center}.inv .acts{justify-content:center}.inv .url{text-align:left}
+.prof{grid-template-columns:minmax(0,640px);justify-content:center;justify-items:center;text-align:center}
+.prof>div:last-child{width:100%;text-align:left}
+.ai{flex-direction:column;text-align:center}
+.gate .box{text-align:center}
+.gate .box form input{text-align:center}
+.gate .box .logo{justify-content:center}
 </style>
 </head>
 <body>
@@ -284,21 +299,22 @@ details.terms ul{margin:12px 0 0 18px;display:flex;flex-direction:column;gap:6px
         <button class="btn gold" type="submit" id="codeBtn">Email Me A Code</button>
         <button class="btn line" type="button" id="gRetry" hidden>Try Again</button>
       </form>
-      <p class="foot">No portal yet? <a href="./">Submit a deal</a> or email contact@dolcapsolutions.com.</p>
+      <p class="foot">New here? <a href="#signup" id="toSignup">Create your account.</a></p>
     </div>
     <div id="gJoin" hidden>
-      <h1>Join The <em>Desk.</em></h1>
-      <p>Your own portal to submit, track and get paid.</p>
+      <h1>Open Your <em>Portal.</em></h1>
+      <p id="joinMsg">Submit, track and get paid in one place.</p>
       <form id="joinForm" novalidate>
         <input name="name" autocomplete="name" placeholder="Full name" aria-label="Full name" required>
         <input name="company" autocomplete="organization" placeholder="Company" aria-label="Company">
         <input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email" required>
         <input name="phone" type="tel" autocomplete="tel" placeholder="Phone" aria-label="Phone">
+        <input name="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="6-digit code" hidden>
         <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
         <div class="err" id="joinErr" hidden></div>
-        <button class="btn gold" type="submit" id="joinBtn">Request Access</button>
+        <button class="btn gold" type="submit" id="joinBtn">Create Account</button>
       </form>
-      <p class="foot">Deal ready now? <a id="joinDealLink" href="./">Submit it here.</a></p>
+      <p class="foot">Have an account? <a href="#" id="toSignin">Sign in.</a></p>
     </div>
     <div id="gJoined" hidden>
       <h1>You're <em>In Line.</em></h1>
@@ -443,25 +459,39 @@ details.terms ul{margin:12px 0 0 18px;display:flex;flex-direction:column;gap:6px
   const key = store.get('dol_rep_key');
   const showGate = id => { ['gLoading', 'gLocked', 'gJoin', 'gJoined'].forEach(g => $('#' + g).hidden = g !== id); $('#gate').hidden = false; $('#app').hidden = true; };
 
-  if (!key && joinCode) {
-    const deal = './?ref=' + encodeURIComponent(joinCode);
-    $('#joinDealLink').href = deal; $('#joinedDealLink').href = deal;
+  const wantsSignup = hash.has('signup');
+  function showJoin() {
+    const f = $('#joinForm');
+    ['name', 'email', 'company', 'phone'].forEach(k => { if (hash.get(k) && !f[k].value) f[k].value = hash.get(k).slice(0, 120); });
     showGate('gJoin');
-    $('#joinForm').addEventListener('submit', async e => {
-      e.preventDefault();
-      const err = $('#joinErr'); err.hidden = true;
-      const data = Object.fromEntries(new FormData(e.target));
-      if (!data.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) { err.textContent = 'Add your name and a valid email.'; err.hidden = false; return; }
-      $('#joinBtn').disabled = true;
-      try {
-        const j = await api({action: 'join', ref: joinCode, ...data});
-        if (j.ok) showGate('gJoined');
-        else { err.textContent = j.error === 'invalid_ref' ? 'This invite link is no longer active.' : j.error === 'self_referral' ? "That's the inviting partner's email." : 'Something went wrong. Email contact@dolcapsolutions.com.'; err.hidden = false; }
-      } catch (_) { err.textContent = "Couldn't reach DOL. Try again."; err.hidden = false; }
-      $('#joinBtn').disabled = false;
-    });
-    return;
   }
+  $('#toSignup').addEventListener('click', e => { e.preventDefault(); showJoin(); });
+  $('#toSignin').addEventListener('click', e => { e.preventDefault(); showGate('gLocked'); });
+  $('#joinForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, err = $('#joinErr'), btn = $('#joinBtn'); err.hidden = true; err.className = 'err';
+    const data = Object.fromEntries(new FormData(f)), step2 = !f.code.hidden;
+    data.email = data.email.trim();
+    if (!data.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) { err.textContent = 'Add your name and a valid email.'; err.hidden = false; return; }
+    btn.disabled = true;
+    try {
+      if (!step2) {
+        const j = await api({action: 'signup', ref: joinCode || '', name: data.name, company: data.company, email: data.email, phone: data.phone, website: data.website});
+        if (!j.ok) throw new Error(j.error);
+        ['name', 'company', 'phone'].forEach(k => { f[k].hidden = true; }); f.email.readOnly = true;
+        f.code.hidden = false; f.code.focus(); btn.textContent = 'Open Portal';
+        err.textContent = 'Enter the 6-digit code we emailed you.'; err.className = 'err info'; err.hidden = false;
+      } else {
+        const j = await api({action: 'login_verify', email: data.email, code: f.code.value});
+        if (j.ok) { store.set('dol_rep_key', j.key); location.replace(location.pathname); return; }
+        err.textContent = j.error === 'bad_code' ? 'Wrong code. Check the latest email.' : j.error === 'too_many' ? 'Too many tries. Start again.' : 'Code expired. Start again.';
+        err.hidden = false;
+        if (j.error !== 'bad_code') { ['name', 'company', 'phone'].forEach(k => { f[k].hidden = false; }); f.email.readOnly = false; f.code.hidden = true; f.code.value = ''; btn.textContent = 'Create Account'; }
+      }
+    } catch (_) { err.textContent = "Couldn't reach DOL. Try again."; err.hidden = false; }
+    btn.disabled = false;
+  });
+  if (!key && (joinCode || wantsSignup)) { showJoin(); return; }
 
   $('#codeForm').addEventListener('submit', async e => {
     e.preventDefault();

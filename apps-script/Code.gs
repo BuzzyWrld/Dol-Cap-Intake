@@ -11,7 +11,8 @@
  * Deploy > New deployment > Web app > Execute as: Me > Who has access: Anyone.
  */
 
-const NOTIFY_TO = 'contact@dolcapsolutions.com,ryan@aurelianlabs.ai';
+// Extra inboxes go in Project Settings > Script properties > NOTIFY_EXTRA (comma separated), never in this public file.
+const NOTIFY_TO = (() => { let x = ''; try { x = PropertiesService.getScriptProperties().getProperty('NOTIFY_EXTRA') || ''; } catch (_) {} return ['contact@dolcapsolutions.com', x].filter(Boolean).join(','); })();
 const SHEET_NAME = 'Deals';
 const REPS_SHEET = 'Reps';
 const PORTAL_URL = 'https://intake.dolcapsolutions.com/portal';
@@ -204,6 +205,7 @@ function doPost(e) {
     const a = p.action || 'submit';
     if (a === 'submit') return json_(submit_(p));
     if (a === 'join') return json_(join_(p));
+    if (a === 'signup') return json_(signup_(p));
     if (a === 'login_start') return json_(loginStart_(p));
     if (a === 'login_verify') return json_(loginVerify_(p));
     const rep = repByKey_(p.key);
@@ -261,6 +263,13 @@ function submit_(p) {
     MailApp.sendEmail({to: NOTIFY_TO, replyTo: d.iso_email, subject: p.subject || ('New deal ' + d.deal_id),
       body: (p.deal_sheet || JSON.stringify(d, null, 2)) + who + '\n\nCRM row ' + row + ': ' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
   } catch (mailErr) { console.error(mailErr); }
+  if (!d.rep_id && yes_(settings_().email_iso_receipt) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.iso_email))) {
+    const q = ['signup=1', 'email=' + encodeURIComponent(d.iso_email), 'name=' + encodeURIComponent(d.iso_name || ''), 'company=' + encodeURIComponent(d.iso_company || '')].join('&');
+    try {
+      MailApp.sendEmail({to: d.iso_email, replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions', subject: 'Deal received: ' + d.deal_id,
+        body: 'We received your deal ' + d.deal_id + '. You will hear back within 24 hours.\n\nTrack it live in your partner portal:\n' + PORTAL_URL + '#' + q});
+    } catch (mailErr) { console.error(mailErr); }
+  }
   return {ok: true, deal_id: d.deal_id, row: row};
 }
 
@@ -319,6 +328,40 @@ function join_(p) {
         '\n\nTo approve: open the Reps tab, click their row, then DOL Portal > Approve selected rep and send link.\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
   } catch (mailErr) { console.error(mailErr); }
   return {ok: true, pending: true};
+}
+
+/** Open signup from the portal or the form's "Track it" link. Creates a Pending row; the email code makes it Active. */
+function signup_(p) {
+  const name = String(p.name || '').trim().slice(0, 80), email = String(p.email || '').trim().toLowerCase().slice(0, 120);
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return {ok: false, error: 'name_and_email_required'};
+  const sh = repsSheet_(), reps = records_(sh);
+  const found = reps.filter(r => String(r['Email']).toLowerCase() === email)[0];
+  if (found) { if (found['Status'] === 'Active' || found['Status'] === 'Pending') sendCode_(email); return {ok: true}; } // same answer, nothing leaks
+  const parent = p.ref ? repByCode_(p.ref) : null;
+  const viaParent = parent && String(parent['Email']).toLowerCase() !== email;
+  const row = {'Rep ID': nextRepId_(reps), 'Name': name, 'Company': String(p.company || '').trim().slice(0, 80), 'Email': email,
+    'Phone': String(p.phone || '').trim().slice(0, 30), 'Ref code': newRefCode_(name, reps), 'Parent rep ID': viaParent ? parent['Rep ID'] : '',
+    'Status': 'Pending', 'Created': new Date(), 'Notes': viaParent ? 'Joined via ' + parent['Name'] + "'s link" : 'Signed up in the portal'};
+  sh.appendRow(headers_(sh).map(h => row[h] !== undefined ? row[h] : ''));
+  sendCode_(email);
+  try {
+    MailApp.sendEmail({to: NOTIFY_TO, subject: 'New partner signup: ' + name + (viaParent ? ' (via ' + parent['Name'] + ')' : ''),
+      body: name + (row['Company'] ? ' · ' + row['Company'] : '') + '\n' + email + (row['Phone'] ? ' · ' + row['Phone'] : '') +
+        '\n\nTheir account opens when they enter the emailed code. To block someone, set Status to Paused on the Reps tab.\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
+  } catch (mailErr) { console.error(mailErr); }
+  return {ok: true};
+}
+/** Deals sent on the public form with this partner's (verified) email now show in their portal. */
+function claimDeals_(rep) {
+  const email = String(rep['Email'] || '').toLowerCase();
+  if (!email) return 0;
+  const sh = sheet_(), h = headers_(sh), ci = h.indexOf('Rep ID'), ei = h.indexOf('ISO email');
+  if (ci < 0 || ei < 0) return 0;
+  let n = 0;
+  records_(sh).forEach(r => {
+    if (!r['Rep ID'] && String(r['ISO email']).trim().toLowerCase() === email) { sh.getRange(r._row, ci + 1).setValue(rep['Rep ID']); n++; }
+  });
+  return n;
 }
 
 function doGet() { return json_({ok: true, service: 'DOL Deal Desk CRM'}); }
@@ -461,7 +504,8 @@ const SETTING_DEFAULTS = [
   ['clawback_days', 90, 'Agreement 6.4: a client refund within this many days of collection reverses the payout.'],
   ['require_tax_docs', 'Yes', 'Yes = no payout until the partner accepted the agreement and W-9, ID and bank are marked verified on the Reps tab.'],
   ['notify_partners', 'Yes', 'Yes = email portal partners when a deal\'s status changes or Needs is filled in.'],
-  ['agreement_version', '2026', 'Version partners accept in the portal.']
+  ['agreement_version', '2026', 'Version partners accept in the portal.'],
+  ['email_iso_receipt', 'Yes', 'Yes = email a receipt with a "track it in your portal" link to anyone who submits on the public form.']
 ];
 
 function tab_(name, headers) {
@@ -747,8 +791,14 @@ function loginStart_(p) {
   const email = String(p.email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return {ok: false, error: 'email'};
   const cache = CacheService.getScriptCache(), h = hash_(email);
-  const rep = records_(repsSheet_()).filter(r => String(r['Email']).toLowerCase() === email && r['Status'] === 'Active')[0];
-  if (rep && !cache.get('lc_cool_' + h)) {
+  const rep = records_(repsSheet_()).filter(r => String(r['Email']).toLowerCase() === email && (r['Status'] === 'Active' || r['Status'] === 'Pending'))[0];
+  if (rep) sendCode_(email);
+  return {ok: true}; // same answer whether or not the email is on file
+}
+/** Email a 6-digit code (10 minutes, one per minute per email). */
+function sendCode_(email) {
+  const cache = CacheService.getScriptCache(), h = hash_(email);
+  if (!cache.get('lc_cool_' + h)) {
     const code = String(100000 + Math.floor(Math.random() * 900000));
     cache.put('lc_' + h, JSON.stringify({h: hash_(code), n: 0}), 600);
     cache.put('lc_cool_' + h, '1', 60);
@@ -757,7 +807,6 @@ function loginStart_(p) {
         body: 'Your DOL Capital Solutions portal sign-in code is ' + code + '. It expires in 10 minutes.\n\nIf you did not ask for it, ignore this email.'});
     } catch (err) { console.error(err); }
   }
-  return {ok: true}; // same answer whether or not the email is on file
 }
 function loginVerify_(p) {
   const email = String(p.email || '').trim().toLowerCase(), code = String(p.code || '').replace(/\D/g, '');
@@ -767,8 +816,14 @@ function loginVerify_(p) {
   if (entry.n >= 5) { cache.remove('lc_' + h); return {ok: false, error: 'too_many'}; }
   if (hash_(code) !== entry.h) { entry.n++; cache.put('lc_' + h, JSON.stringify(entry), 600); return {ok: false, error: 'bad_code'}; }
   cache.remove('lc_' + h);
-  const rep = records_(repsSheet_()).filter(r => String(r['Email']).toLowerCase() === email && r['Status'] === 'Active')[0];
+  const rs = repsSheet_();
+  const rep = records_(rs).filter(r => String(r['Email']).toLowerCase() === email && (r['Status'] === 'Active' || r['Status'] === 'Pending'))[0];
   if (!rep) return {ok: false, error: 'expired'};
+  if (rep['Status'] === 'Pending') { // email proven: open the account
+    setCells_(rs, rep._row, {'Status': 'Active', 'Key issued': new Date()});
+    rep['Status'] = 'Active';
+  }
+  claimDeals_(rep);
   const key = 's.' + newKey_();
   PropertiesService.getScriptProperties().setProperty('sess_' + hash_(key), JSON.stringify({rep: rep['Rep ID'], exp: Date.now() + 90 * 864e5}));
   return {ok: true, key: key};
