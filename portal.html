@@ -269,6 +269,14 @@ details.terms summary{justify-content:center}
 .gate .box{text-align:center}
 .gate .box form input{text-align:center}
 .gate .box .logo{justify-content:center}
+.claimid{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.claimid input,.conn input,.conn textarea{background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:12px 14px;color:var(--text);font:inherit;font-size:14px;min-width:0}
+.claimid input{width:240px;max-width:60vw;text-transform:uppercase}
+.conn{display:flex;flex-direction:column;gap:10px;max-width:640px;margin-left:auto;margin-right:auto}
+.conn textarea{resize:vertical}
+.older .row,.older .row:is(*){grid-template-columns:minmax(0,1fr) auto!important}
+.older .row>.lbl,.older .row>button{justify-self:end}
+.claimid input::placeholder{text-transform:none}
 </style>
 </head>
 <body>
@@ -332,7 +340,7 @@ details.terms summary{justify-content:center}
       <button data-view="submit" class="on"><svg class="i"><use href="#i-plus"/></svg>Submit</button>
       <button data-view="deals"><svg class="i"><use href="#i-deals"/></svg>Deals<i class="dot" data-alert="deals" hidden></i></button>
       <button data-view="wallet"><svg class="i"><use href="#i-wallet"/></svg>Wallet</button>
-      <button data-view="network"><svg class="i"><use href="#i-net"/></svg>Network</button>
+      <button data-view="network"><svg class="i"><use href="#i-net"/></svg>Network<i class="dot" data-alert="network" hidden></i></button>
       <button data-view="profile"><svg class="i"><use href="#i-user"/></svg>Profile<i class="dot" data-alert="profile" hidden></i></button>
     </nav>
     <button class="me" data-view="profile" aria-label="Profile"><span class="av" id="av"></span></button>
@@ -355,6 +363,12 @@ details.terms summary{justify-content:center}
     <div class="down" id="downWrap" hidden>
       <h2>From Your Network</h2>
       <div id="down"></div>
+    </div>
+    <div class="sec older" id="olderWrap" style="margin-top:34px">
+      <h2>Sent Deals Before The Portal?</h2>
+      <p class="sub2" style="margin:0 0 10px">Tap yours. DOL confirms, then it moves into your list.</p>
+      <div id="older"></div>
+      <form id="claimForm" class="claimid" novalidate><input name="id" placeholder="Deal ID from your receipt" aria-label="Deal ID" autocomplete="off"><button class="btn line sm" type="submit">Claim</button></form>
     </div>
   </main>
 
@@ -387,6 +401,12 @@ details.terms summary{justify-content:center}
       </div>
       <p class="sub2" id="ovNote"></p>
     </div>
+    <form class="inv conn" id="connForm" novalidate>
+      <small style="color:var(--muted);font-size:13px">Your connections</small>
+      <input name="referred_by" placeholder="Who sent you the DOL form?" aria-label="Who sent you the DOL form" maxlength="200">
+      <textarea name="forwarded_to" rows="2" placeholder="Who did you send it to? Names or emails" aria-label="Who did you send it to" maxlength="1000"></textarea>
+      <div class="acts"><button class="btn gold sm" type="submit">Save</button></div>
+    </form>
     <div class="figs" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="fig"><small>Partners</small><b id="nSubs">0</b></div>
       <div class="fig"><small>Their deals</small><b id="nDeals">0</b></div>
@@ -414,7 +434,7 @@ details.terms summary{justify-content:center}
     <button data-view="submit" class="sub on"><svg class="i"><use href="#i-plus"/></svg><span>Submit</span></button>
     <button data-view="deals"><svg class="i"><use href="#i-deals"/></svg><span>Deals</span><i class="dot" data-alert="deals" hidden></i></button>
     <button data-view="wallet"><svg class="i"><use href="#i-wallet"/></svg><span>Wallet</span></button>
-    <button data-view="network"><svg class="i"><use href="#i-net"/></svg><span>Network</span></button>
+    <button data-view="network"><svg class="i"><use href="#i-net"/></svg><span>Network</span><i class="dot" data-alert="network" hidden></i></button>
     <button data-view="profile"><svg class="i"><use href="#i-user"/></svg><span>Profile</span><i class="dot" data-alert="profile" hidden></i></button>
   </nav>
 </div>
@@ -536,7 +556,7 @@ details.terms summary{justify-content:center}
     $('#gate').hidden = true; $('#app').hidden = false;
     $('#form').src = 'index.html?embed=1';
     renderProfile();
-    loadPipeline(); loadRefs(); loadWallet(true);
+    loadPipeline(); loadRefs(); loadWallet(true); loadOlder(); renderConn();
     const h = location.hash.slice(1); if (VIEWS.includes(h)) view(h);
   }
   $('#gRetry').addEventListener('click', boot);
@@ -677,6 +697,36 @@ details.terms summary{justify-content:center}
   });
 
   // ---- network
+  // ---- deals sent before the portal
+  let older = null;
+  async function loadOlder() {
+    try { older = await api({action: 'claimables', key}); } catch (_) { older = null; }
+    renderOlder();
+  }
+  function renderOlder() {
+    const list = (older && older.ok && older.deals) || [];
+    $('#older').innerHTML = list.map(d => `<div class="row"><span><b>${esc(d.product || 'Deal')} · ${money(d.amount)}</b><br><span class="m">${esc([d.state, d.month, d.deal_id].filter(Boolean).join(' · '))}</span></span>
+      ${d.claim === 'Pending' ? '<span class="lbl">Pending review</span>' : d.claim === 'Approved' ? '<span class="lbl done">Approved</span>' : d.claim === 'Rejected' ? '<span class="lbl dec">Not approved</span>' : `<button class="btn line sm" data-claim="${esc(d.deal_id)}">Mine</button>`}</div>`).join('');
+  }
+  async function sendClaim(id, btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const j = await api({action: 'claim', key, deal_id: id});
+      if (j.ok) { toast(j.disputed ? 'Sent. Another partner also claimed it.' : j.already ? 'Already yours' : 'Sent to DOL for review'); loadOlder(); return true; }
+      toast(j.error === 'not_found' ? 'No deal with that ID' : j.error === 'too_many' ? 'Too many open claims' : 'Could not send. Try again.');
+    } catch (_) { toast('Could not send. Try again.'); }
+    if (btn) btn.disabled = false; return false;
+  }
+  $('#older').addEventListener('click', e => { const b = e.target.closest('[data-claim]'); if (b) sendClaim(b.dataset.claim, b); });
+  $('#claimForm').addEventListener('submit', async e => { e.preventDefault(); const v = e.target.id.value.trim(); if (!v) return; if (await sendClaim(v)) e.target.id.value = ''; });
+  $('#connForm').addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target;
+    try { const j = await api({action: 'connections', key, referred_by: f.referred_by.value, forwarded_to: f.forwarded_to.value});
+      if (j.ok) { me.says_referred_by = f.referred_by.value; me.says_forwarded_to = f.forwarded_to.value; alert('network', !me.says_referred_by); toast('Saved'); return; } } catch (_) {}
+    toast('Could not save. Try again.');
+  });
+  function renderConn() { const f = $('#connForm'); f.referred_by.value = me.says_referred_by || ''; f.forwarded_to.value = me.says_forwarded_to || ''; alert('network', !me.says_referred_by); }
+
   async function loadRefs() {
     try { refs = await api({action: 'referrals', key}); } catch (_) { refs = {ok: false}; }
     if (!refs.ok) return;
