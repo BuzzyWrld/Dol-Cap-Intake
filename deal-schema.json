@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "DOL Capital Solutions — ISO Deal Submission",
+  "title": "DOL Capital Solutions - ISO Deal Submission",
   "description": "One financing deal submitted by an ISO/broker. Use these exact field names for URL query parameters, window.DOLIntake.fill(), or the paste box. Money fields are plain numbers in USD.",
   "type": "object",
   "required": [
@@ -137,6 +137,14 @@
         "refi_conventional",
         "hold"
       ]
+    },
+    "occupancy": {
+      "type": "string",
+      "enum": [
+        "investment",
+        "owner_occupied"
+      ],
+      "description": "Required for real-estate loans. investment = non-owner-occupied / business purpose. owner_occupied = borrower or a guarantor will live there (routed to a residential partner)."
     },
     "borrower_name": {
       "type": "string",

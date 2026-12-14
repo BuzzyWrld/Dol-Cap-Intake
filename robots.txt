@@ -1,0 +1,23 @@
+User-agent: *
+Allow: /
+Disallow: /portal
+Disallow: /portal.html
+Disallow: /apps-script/
+
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+Allow: /
+Allow: /llms.txt
+Allow: /deal-schema.json
+Disallow: /portal
+Disallow: /portal.html
+Disallow: /apps-script/
+
+Sitemap: https://intake.dolcapsolutions.com/sitemap.xml

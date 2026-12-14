@@ -20,22 +20,24 @@
 <meta property="og:site_name" content="DOL Capital Solutions">
 <meta property="og:url" content="https://intake.dolcapsolutions.com/">
 <meta property="og:title" content="Submit a Deal | DOL Capital Solutions">
-<meta property="og:description" content="ISO and broker deal desk. Four steps, about 90 seconds, straight to lenders. Indication within 24 hours.">
+<meta property="og:description" content="ISO and broker deal desk. Four steps, about 90 seconds. A response within 24 hours.">
 <meta property="og:image" content="https://intake.dolcapsolutions.com/og-image.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="DOL Capital Solutions: Submit a deal.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Submit a Deal | DOL Capital Solutions">
-<meta name="twitter:description" content="ISO and broker deal desk. Four steps, about 90 seconds, straight to lenders.">
+<meta name="twitter:description" content="ISO and broker deal desk. Four steps, about 90 seconds.">
 <meta name="twitter:image" content="https://intake.dolcapsolutions.com/og-image.jpg">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "WebPage",
-  "name": "DOL Capital Solutions — ISO Deal Submission",
+  "name": "DOL Capital Solutions ISO Deal Submission",
   "description": "Form for ISOs and brokers to submit financing deals (bridge, DSCR, construction, fix & flip, commercial, business capital, multifamily, construction-to-perm). Field definitions in deal-schema.json. Agents can prefill via URL query parameters using the field names, call window.DOLIntake.fill(object), or open ?mode=all to see every field on one page.",
-  "publisher": {"@type": "Organization", "name": "DOL Capital Solutions", "legalName": "De Osu Levychin LLC", "email": "contact@dolcapsolutions.com"}
+  "url": "https://intake.dolcapsolutions.com/",
+  "publisher": {"@type": "Organization", "@id": "https://dolcapsolutions.com/#org", "name": "DOL Capital Solutions", "legalName": "De Osu Levychin LLC", "url": "https://dolcapsolutions.com/", "email": "contact@dolcapsolutions.com"},
+  "subjectOf": {"@type": "WebAPI", "name": "DOL deal submission API", "documentation": "https://intake.dolcapsolutions.com/llms.txt", "provider": {"@id": "https://dolcapsolutions.com/#org"}}
 }
 </script>
 <style>
@@ -179,6 +181,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 .nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 30px 26px;border-top:1px solid var(--line);background:rgba(0,0,0,.15)}
 .nav .kbd{font-size:12px;color:var(--dim)}
 .nav .kbd b{font-family:var(--mono);font-weight:500;border:1px solid var(--line2);border-radius:5px;padding:1px 6px;color:var(--muted)}
+a.btn{text-decoration:none}
 .btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:12px;font-weight:700;font-size:14px;letter-spacing:.4px;transition:.18s}
 .btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
 .btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#141210;box-shadow:0 10px 26px -10px rgba(201,162,74,.6)}
@@ -268,18 +271,23 @@ body.all .rail,body.all .bar{display:none}
   .ql .hint{display:none}
 }
 /* embedded inside the rep portal */
-body.embed header,body.embed .agents,body.embed .meta{display:none}
+body.embed header,body.embed .agents,body.embed .meta,body.embed .eyebrow{display:none}
 body.embed::before,body.embed::after{display:none}
 body.embed{background:transparent;min-height:0}
 body.embed .wrap{padding:0 4px;max-width:none}
 body.embed .hero{padding:4px 0 18px}
 body.embed .grid{padding-bottom:8px}
+@media (max-width:980px){body.embed .side{order:2}}
 .f.locked input{color:var(--muted);background:var(--panel2);cursor:not-allowed}
 .lockedNote{grid-column:1/-1;font-size:12px;color:var(--dim);margin-top:-4px}
 @media print{
   body *{visibility:hidden} .sheet,.sheet *{visibility:visible}
   .sheet{position:absolute;inset:0;max-height:none;border:0;color:#000;background:#fff}
 }
+/* centered titles (Buzzy, Dec 14). Inputs and option tiles stay left for fast scanning. */
+.hero{flex-direction:column;align-items:center;text-align:center}
+.sh{justify-content:center;text-align:center}
+.done{text-align:center}.done .seal{margin-left:auto;margin-right:auto}.done .actions{justify-content:center}.done .sheet{text-align:left}
 </style>
 </head>
 <body>
@@ -337,7 +345,7 @@ body.embed .grid{padding-bottom:8px}
     <div class="meta">
       <span><svg fill="none" stroke-width="2"><use href="#i-clock"/></svg>~90 seconds</span>
       <span><svg fill="none" stroke-width="2"><use href="#i-stack"/></svg>4 steps</span>
-      <span><svg fill="none" stroke-width="2"><use href="#i-bolt"/></svg>Straight to lenders</span>
+      <span><svg fill="none" stroke-width="2"><use href="#i-bolt"/></svg>Response in 24 hours</span>
     </div>
   </section>
 
@@ -358,7 +366,7 @@ body.embed .grid{padding-bottom:8px}
       <fieldset class="step on" data-step="0" aria-label="Step 1: Product">
         <div class="sh"><span class="tag">STEP 01</span><h2>Which loan?</h2></div>
         <div class="q">
-          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-target"/></svg></span>Financing product <span class="req">*</span><span class="hint">Tap one · or press 0–9</span></div>
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-target"/></svg></span>Financing product <span class="req">*</span><span class="hint">Tap one · or press 0-9</span></div>
           <div class="tiles" role="radiogroup" aria-label="Financing product">
             <label class="tile"><input type="radio" name="loan_type" value="bridge" required><span class="in"><svg><use href="#i-bridge"/></svg><span><b>Bridge</b><small>Short-term, asset-backed</small></span></span><span class="k">1</span></label>
             <label class="tile"><input type="radio" name="loan_type" value="dscr"><span class="in"><svg><use href="#i-dscr"/></svg><span><b>DSCR / Rental</b><small>Qualify on rent</small></span></span><span class="k">2</span></label>
@@ -401,7 +409,7 @@ body.embed .grid{padding-bottom:8px}
           <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-stack"/></svg></span>Asset <span class="req">*</span></div>
           <div class="tiles four" role="radiogroup" aria-label="Property type">
             <label class="tile"><input type="radio" name="property_type" value="sfr"><span class="in"><svg><use href="#i-sfr"/></svg><b>SFR</b></span></label>
-            <label class="tile"><input type="radio" name="property_type" value="2_4_unit"><span class="in"><svg><use href="#i-24"/></svg><b>2–4 Unit</b></span></label>
+            <label class="tile"><input type="radio" name="property_type" value="2_4_unit"><span class="in"><svg><use href="#i-24"/></svg><b>2-4 Unit</b></span></label>
             <label class="tile"><input type="radio" name="property_type" value="multifamily_5plus"><span class="in"><svg><use href="#i-multifamily"/></svg><b>5+ Units</b></span></label>
             <label class="tile"><input type="radio" name="property_type" value="mixed_use"><span class="in"><svg><use href="#i-mixed"/></svg><b>Mixed-Use</b></span></label>
             <label class="tile"><input type="radio" name="property_type" value="retail"><span class="in"><svg><use href="#i-retail"/></svg><b>Retail</b></span></label>
@@ -466,6 +474,16 @@ body.embed .grid{padding-bottom:8px}
             <label class="chip"><input type="radio" name="exit_strategy" value="hold"><span>Hold (term loan)</span></label>
           </div>
         </div>
+
+        <div class="q" data-show="re">
+          <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-check"/></svg></span>Occupancy <span class="req">*</span></div>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="occupancy" value="investment"><span>Investment / business purpose</span></label>
+            <label class="chip"><input type="radio" name="occupancy" value="owner_occupied"><span>Borrower will live there</span></label>
+          </div>
+          <p class="hint" id="ooNote" hidden style="margin-top:10px;font-size:13px;color:var(--muted)">Owner-occupied homes go to our residential partner. Send it anyway and we'll route it.</p>
+        </div>
+        <div class="err" data-err="occupancy">Tell us if the borrower will live in the property.</div>
       </fieldset>
 
       <!-- STEP 3 -->
@@ -484,9 +502,9 @@ body.embed .grid{padding-bottom:8px}
           <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-gauge"/></svg></span>Credit (mid-score)</div>
           <div class="chips">
             <label class="chip"><input type="radio" name="fico" value="lt_620"><span>&lt; 620</span></label>
-            <label class="chip"><input type="radio" name="fico" value="620_679"><span>620–679</span></label>
-            <label class="chip"><input type="radio" name="fico" value="680_719"><span>680–719</span></label>
-            <label class="chip"><input type="radio" name="fico" value="720_759"><span>720–759</span></label>
+            <label class="chip"><input type="radio" name="fico" value="620_679"><span>620-679</span></label>
+            <label class="chip"><input type="radio" name="fico" value="680_719"><span>680-719</span></label>
+            <label class="chip"><input type="radio" name="fico" value="720_759"><span>720-759</span></label>
             <label class="chip"><input type="radio" name="fico" value="760_plus"><span>760+</span></label>
           </div>
         </div>
@@ -495,8 +513,8 @@ body.embed .grid{padding-bottom:8px}
           <div class="ql"><span class="ic"><svg fill="none" stroke-width="2"><use href="#i-stack"/></svg></span>Track record<span class="hint">Similar deals, last 3 yrs</span></div>
           <div class="chips">
             <label class="chip"><input type="radio" name="experience" value="0"><span>First deal</span></label>
-            <label class="chip"><input type="radio" name="experience" value="1_2"><span>1–2</span></label>
-            <label class="chip"><input type="radio" name="experience" value="3_9"><span>3–9</span></label>
+            <label class="chip"><input type="radio" name="experience" value="1_2"><span>1-2</span></label>
+            <label class="chip"><input type="radio" name="experience" value="3_9"><span>3-9</span></label>
             <label class="chip"><input type="radio" name="experience" value="10_plus"><span>10+</span></label>
           </div>
         </div>
@@ -552,6 +570,7 @@ body.embed .grid{padding-bottom:8px}
         <p>You'll hear back with an indication within 24 hours. Copy the deal sheet below for your records.</p>
         <div class="sheet" id="sheet"></div>
         <div class="actions">
+          <a class="btn gold" id="trackLink" href="portal#signup=1" hidden>Track It In Your Portal</a>
           <button type="button" class="btn gold" id="copySheet"><svg><use href="#i-paste"/></svg>Copy deal sheet</button>
           <button type="button" class="btn ghost" onclick="window.print()">Print / PDF</button>
           <button type="button" class="btn ghost" id="another">Submit another deal</button>
@@ -571,9 +590,9 @@ body.embed .grid{padding-bottom:8px}
         <div class="th"><b>Deal ticket</b><span id="tId">DRAFT</span></div>
         <dl id="tRows"></dl>
         <div class="metrics">
-          <div class="metric"><small>LTV</small><b id="mLtv" class="na">—</b></div>
-          <div class="metric"><small id="mLtcL">LTC</small><b id="mLtc" class="na">—</b></div>
-          <div class="metric"><small id="mDscrL">DSCR*</small><b id="mDscr" class="na">—</b></div>
+          <div class="metric"><small>LTV</small><b id="mLtv" class="na">-</b></div>
+          <div class="metric"><small id="mLtcL">LTC</small><b id="mLtc" class="na">-</b></div>
+          <div class="metric"><small id="mDscrL">DSCR*</small><b id="mDscr" class="na">-</b></div>
         </div>
         <div class="foot"><svg fill="none" stroke-width="2"><use href="#i-bolt"/></svg><span>*Estimate at 8% interest-only. Lenders re-underwrite.</span></div>
       </div>
@@ -617,11 +636,12 @@ JSON with the field names works too.'></textarea>
   const LABELS = {
     loan_type:{bridge:'Bridge',dscr:'DSCR / Rental',construction:'Construction',fix_flip:'Fix & Flip',commercial:'Commercial RE',business_capital:'Business Capital',mca:'MCA',multifamily:'Multifamily',const_to_perm:'Const-to-Perm',other:'Other / Unsure'},
     purpose:{purchase:'Purchase',refinance:'Refinance',cash_out_refi:'Cash-out refi',construction_draw:'New build',working_capital:'Working capital',equipment:'Equipment',abl:'Asset-based line',acquisition:'Acquisition',refinance_debt:'Refi debt'},
-    property_type:{sfr:'SFR','2_4_unit':'2–4 Unit',multifamily_5plus:'5+ Units',mixed_use:'Mixed-Use',retail:'Retail',office:'Office',industrial:'Industrial',land:'Land'},
+    property_type:{sfr:'SFR','2_4_unit':'2-4 Unit',multifamily_5plus:'5+ Units',mixed_use:'Mixed-Use',retail:'Retail',office:'Office',industrial:'Industrial',land:'Land'},
     close_timeline:{asap:'ASAP','30_days':'30 days','60_days':'60 days','90_plus_days':'90+ days'},
-    fico:{lt_620:'< 620','620_679':'620–679','680_719':'680–719','720_759':'720–759','760_plus':'760+'},
-    experience:{'0':'First deal','1_2':'1–2 deals','3_9':'3–9 deals','10_plus':'10+ deals'},
-    exit_strategy:{sell:'Sell',refi_dscr:'Refi to DSCR',refi_conventional:'Refi to bank / perm',hold:'Hold'}
+    fico:{lt_620:'< 620','620_679':'620-679','680_719':'680-719','720_759':'720-759','760_plus':'760+'},
+    experience:{'0':'First deal','1_2':'1-2 deals','3_9':'3-9 deals','10_plus':'10+ deals'},
+    exit_strategy:{sell:'Sell',refi_dscr:'Refi to DSCR',refi_conventional:'Refi to bank / perm',hold:'Hold'},
+    occupancy:{investment:'Investment / business purpose',owner_occupied:'Owner-occupied'}
   };
   const STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ');
 
@@ -640,7 +660,7 @@ JSON with the field names works too.'></textarea>
   // ---- helpers ----
   const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.]/g,'')); return isNaN(n) ? null : n; };
   const fmt$ = n => n == null ? '' : '$' + Math.round(n).toLocaleString('en-US');
-  const short$ = n => n == null ? '' : n >= 1e6 ? '$' + (n/1e6).toFixed(n % 1e6 ? 2 : 0).replace(/\.?0+$/,'') + 'M' : n >= 1e3 ? '$' + Math.round(n/1e3) + 'K' : '$' + n;
+  const short$ = n => n == null ? '' : n >= 1e6 ? '$' + Number((n/1e6).toFixed(2)) + 'M' : n >= 1e3 ? '$' + Math.round(n/1e3) + 'K' : '$' + n;
   const val = name => { const els = form.elements[name]; if (!els) return ''; if (els instanceof RadioNodeList) { const c = [...els].filter(e=>e.checked); return els[0]?.type === 'checkbox' ? c.map(e=>e.value) : (c[0]?.value || ''); } return els.type === 'checkbox' ? (els.checked ? [els.value] : []) : els.value.trim(); };
   const fmtDate = v => { const d = new Date(v + 'T12:00:00'); return isNaN(d) ? v : d.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}); };
   const lbl = (k, v) => (LABELS[k] && LABELS[k][v]) || v;
@@ -686,6 +706,7 @@ JSON with the field names works too.'></textarea>
     return out;
   }
   function renderTicket() {
+    const oo = $('#ooNote'); if (oo) oo.hidden = val('occupancy') !== 'owner_occupied';
     const lt = val('loan_type');
     const loc = [val('property_city'), val('property_state')].filter(Boolean).join(', ');
     const rows = [
@@ -700,16 +721,16 @@ JSON with the field names works too.'></textarea>
       ['Credit', lbl('fico', val('fico'))],
       ['Borrower', val('borrower_name')]
     ];
-    $('#tRows').innerHTML = rows.map(([k, v]) => `<div class="row"><dt>${k}</dt><dd class="${v ? '' : 'empty'}">${v ? esc(v) : '—'}</dd></div>`).join('');
+    $('#tRows').innerHTML = rows.map(([k, v]) => `<div class="row"><dt>${k}</dt><dd class="${v ? '' : 'empty'}">${v ? esc(v) : '-'}</dd></div>`).join('');
     const m = metrics();
-    const pct = x => x == null ? '—' : (x * 100).toFixed(1) + '%';
-    const setM = (id, txt) => { const el = $(id); el.textContent = txt; el.classList.toggle('na', txt === '—'); };
+    const pct = x => x == null ? '-' : (x * 100).toFixed(1) + '%';
+    const setM = (id, txt) => { const el = $(id); el.textContent = txt; el.classList.toggle('na', txt === '-'); };
     setM('#mLtv', pct(m.ltv));
     if (m.ltc != null) { $('#mLtcL').textContent = 'LTC'; setM('#mLtc', pct(m.ltc)); }
     else if (m.arv_ltv != null) { $('#mLtcL').textContent = 'ARV-LTV'; setM('#mLtc', pct(m.arv_ltv)); }
-    else { $('#mLtcL').textContent = 'LTC'; setM('#mLtc', '—'); }
+    else { $('#mLtcL').textContent = 'LTC'; setM('#mLtc', '-'); }
     if (m.dscr == null && m.ltc != null && m.arv_ltv != null) { $('#mDscrL').textContent = 'ARV-LTV'; setM('#mDscr', pct(m.arv_ltv)); }
-    else { $('#mDscrL').textContent = 'DSCR*'; setM('#mDscr', m.dscr == null ? '—' : m.dscr.toFixed(2) + 'x'); }
+    else { $('#mDscrL').textContent = 'DSCR*'; setM('#mDscr', m.dscr == null ? '-' : m.dscr.toFixed(2) + 'x'); }
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -741,9 +762,10 @@ JSON with the field names works too.'></textarea>
       const a = !!num(val('loan_amount')); err('loan_amount', !a);
       const p = !isRE || !!val('property_type'); err('property_type', !p);
       const st = !isRE || !!val('property_state'); err('property_state', !st);
+      const oc = !isRE || !!val('occupancy'); err('occupancy', !oc);
       $('#loan_amount').closest('.f').classList.toggle('bad', !a);
       $('#property_state').closest('.f').classList.toggle('bad', !st);
-      ok = a && p && st;
+      ok = a && p && st && oc;
     }
     if (s === 2) {
       const b = !!val('borrower_name'); err('borrower_name', !b);
@@ -764,6 +786,7 @@ JSON with the field names works too.'></textarea>
   form.addEventListener('input', () => { renderTicket(); });
   form.addEventListener('change', e => {
     if (e.target.name === 'purpose') applyShow();
+    if (e.target.name === 'occupancy') { $('#ooNote').hidden = e.target.value !== 'owner_occupied'; err('occupancy', false); }
     if (e.target.name === 'loan_type') { applyShow(); err('loan_type', false); if (!allMode && e.isTrusted) setTimeout(() => go(1), 260); }
     if (e.target.dataset.remember !== undefined) try { localStorage.setItem('dol_' + e.target.name, e.target.value); } catch (_) {}
     renderTicket();
@@ -809,7 +832,7 @@ JSON with the field names works too.'></textarea>
 
   // ---- payload ----
   function getDeal() {
-    const fields = ['loan_type','purpose','property_type','loan_amount','value','rehab_budget','arv','monthly_rent','noi','units','annual_revenue','time_in_business','industry','existing_debt','borrower_equity','property_address','property_city','property_state','close_timeline','close_date','exit_strategy','borrower_name','fico','experience','iso_name','iso_company','iso_email','iso_phone','docs_ready','docs_link','notes'];
+    const fields = ['loan_type','purpose','property_type','loan_amount','value','rehab_budget','arv','monthly_rent','noi','units','annual_revenue','time_in_business','industry','existing_debt','borrower_equity','property_address','property_city','property_state','close_timeline','close_date','exit_strategy','occupancy','borrower_name','fico','experience','iso_name','iso_company','iso_email','iso_phone','docs_ready','docs_link','notes'];
     const money = ['loan_amount','value','rehab_budget','arv','monthly_rent','noi','annual_revenue','existing_debt','borrower_equity'];
     const d = {};
     fields.forEach(f => { let v = val(f); if (money.includes(f) || f === 'units' || f === 'time_in_business') v = num(v); if (v !== '' && v != null && !(Array.isArray(v) && !v.length)) d[f] = v; });
@@ -820,9 +843,10 @@ JSON with the field names works too.'></textarea>
   function sheetText(d, id) {
     const L = [];
     const line = (k, v) => { if (v !== undefined && v !== null && v !== '') L.push((k + ':').padEnd(16) + v); };
-    L.push('DOL CAPITAL SOLUTIONS — DEAL SHEET', id + ' · ' + new Date().toLocaleString('en-US'), '─'.repeat(44));
+    L.push('DOL CAPITAL SOLUTIONS - DEAL SHEET', id + ' · ' + new Date().toLocaleString('en-US'), '─'.repeat(44));
     line('Product', lbl('loan_type', d.loan_type)); line('Purpose', lbl('purpose', d.purpose));
     line('Asset', lbl('property_type', d.property_type));
+    line('Occupancy', lbl('occupancy', d.occupancy));
     line('Location', [d.property_address, d.property_city, d.property_state].filter(Boolean).join(', '));
     line('Loan amount', fmt$(d.loan_amount)); line('Value', fmt$(d.value)); line('Rehab budget', fmt$(d.rehab_budget));
     line('Existing debt', fmt$(d.existing_debt)); line('Borrower cash', fmt$(d.borrower_equity));
@@ -845,14 +869,18 @@ JSON with the field names works too.'></textarea>
   // ---- submit ----
   async function submit() {
     for (let s = 0; s < 3; s++) if (!check(s)) { show(s); return {ok:false, error:'validation', step:s}; }
-    const d = getDeal(); const id = newId(); d.deal_id = id; d.submitted_at = new Date().toISOString();
-    const text = sheetText(d, id);
+    const d = getDeal(); let id = newId(); d.deal_id = id; d.submitted_at = new Date().toISOString();
+    let text = sheetText(d, id);
     const btn = $('#submit'); btn.disabled = true; btn.firstChild.textContent = 'Sending… ';
     let ok = false;
     try {
       // text/plain avoids a CORS preflight, which Apps Script can't answer
-      const r = await fetch(CONFIG.endpoint, {method:'POST', body: JSON.stringify({ subject: `New deal ${id}: ${lbl('loan_type', d.loan_type)} · ${short$(d.loan_amount)}${d.property_state ? ' · ' + d.property_state : ''}`, deal:d, deal_sheet:text, website: form.elements.website.value, ...(repKey ? {key: repKey} : refCode ? {ref: refCode} : {}) })});
-      const j = await r.json().catch(() => ({})); ok = r.ok && j.ok === true;
+      const send = who => fetch(CONFIG.endpoint, {method:'POST', body: JSON.stringify({ deal:d, deal_sheet:text, website: form.elements.website.value, ...who })});
+      let r = await send(repKey ? {key: repKey} : refCode ? {ref: refCode} : {});
+      let j = await r.json().catch(() => ({}));
+      if (j.error === 'invalid_key') { r = await send({}); j = await r.json().catch(() => ({})); } // expired portal session: still deliver the deal
+      ok = r.ok && j.ok === true;
+      if (ok && j.deal_id && j.deal_id !== id) { text = text.split(id).join(j.deal_id); id = j.deal_id; d.deal_id = id; }
     } catch (_) { ok = false; }
     btn.disabled = false; btn.firstChild.textContent = 'Send to desk';
     sent = true;
@@ -864,6 +892,11 @@ JSON with the field names works too.'></textarea>
     }
     steps.forEach(s => s.classList.remove('on')); document.body.classList.remove('all');
     $('#nav').style.display = 'none'; $('#done').classList.add('on');
+    const tl = $('#trackLink');
+    if (ok && !document.body.classList.contains('embed')) {
+      tl.href = 'portal#' + new URLSearchParams({signup: '1', email: d.iso_email || '', name: d.iso_name || '', company: d.iso_company || '', phone: d.iso_phone || ''}).toString();
+      tl.hidden = false; $('#copySheet').className = 'btn ghost';
+    } else tl.hidden = true;
     railBtns.forEach(b => { b.classList.remove('on'); b.classList.add('done'); }); $('#bar').style.width = '100%';
     $('#done').scrollIntoView({behavior:'smooth', block:'start'});
     if (window.__dolNotify) window.__dolNotify({type: 'dol:submitted', ok, deal_id: id});
@@ -875,7 +908,7 @@ JSON with the field names works too.'></textarea>
     const keep = {}; $$('[data-remember]').forEach(i => keep[i.name] = i.value);
     form.reset(); Object.entries(keep).forEach(([k, v]) => form.elements[k].value = v);
     sent = false; $('#done').classList.remove('on'); $('#nav').style.display = ''; $('#tId').textContent = 'DRAFT';
-    $('#done h2').textContent = 'Deal received.';
+    $('#done h2').textContent = 'Deal received.'; $('#trackLink').hidden = true; $('#copySheet').className = 'btn gold';
     if (allMode) document.body.classList.add('all');
     applyShow(); renderTicket(); show(0);
   });

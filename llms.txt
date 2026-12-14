@@ -1,18 +1,39 @@
-# DOL Capital Solutions — ISO Deal Desk
+# DOL Capital Solutions ISO Deal Desk
 
-> Intake form where ISOs and brokers submit financing deals to DOL Capital Solutions (De Osu Levychin LLC). Deals are routed to lenders; ISOs get an indication within 24 hours. Contact: contact@dolcapsolutions.com
+> Intake form where ISOs and brokers submit financing deals to DOL Capital Solutions (De Osu Levychin LLC). DOL is real estate only and places loans with our lending partners. ISOs hear back within 24 hours. Contact: contact@dolcapsolutions.com
 
 ## How an AI agent should submit a deal
 
 1. Map the deal to the fields in [deal-schema.json](deal-schema.json). Use the exact field names and enum values. Money is a plain number in USD.
 2. Pick one way to fill the form:
-   - URL prefill: open `index.html?mode=all&loan_type=bridge&loan_amount=1250000&value=1800000&property_type=sfr&property_state=NY&borrower_name=Atlantic%20Holdings%20LLC&iso_name=Jane%20Doe&iso_email=jane@example.com`. `mode=all` puts every field on one page.
+   - URL prefill: open `index.html?mode=all&loan_type=bridge&loan_amount=1250000&value=1800000&property_type=sfr&property_state=NY&occupancy=investment&borrower_name=Atlantic%20Holdings%20LLC&iso_name=Jane%20Doe&iso_email=jane@example.com`. `mode=all` puts every field on one page.
    - JavaScript: `window.DOLIntake.fill({...})` returns `{filled, skipped}`. Then `await window.DOLIntake.submit()` returns `{ok, deal_id, deal}`.
    - Paste box: "Paste a deal to autofill" accepts a plain-English deal email, JSON, or `Label: value` lines.
-3. Required: loan_type, loan_amount, borrower_name, iso_name, iso_email. Also property_type and property_state for real-estate loans (everything except business_capital, mca and other).
+3. Required: loan_type, loan_amount, borrower_name, iso_name, iso_email. Also property_type, property_state and occupancy (investment or owner_occupied) for real-estate loans (everything except business_capital, mca and other).
 4. Check the result with `window.DOLIntake.getDeal()` before submitting. It includes calculated LTV, LTC, ARV-LTV and an estimated DSCR (8% interest-only).
 5. Never include Social Security numbers, dates of birth or bank account numbers.
+
+## Direct API (for an ISO's own Claude, ChatGPT or agent)
+
+No browser needed. One HTTPS POST submits a deal.
+
+- Endpoint: `https://script.google.com/macros/s/AKfycbzJNh-3RLbzQEVmlVg15etLDqdBzdFNt2Py1hKWqd_SwmpZIS3tNZGjM-UpbXbbYOrY/exec`
+- Method: POST. Header: `Content-Type: text/plain;charset=utf-8`. Body: JSON. Follow redirects.
+- Body: `{"deal": {...fields from deal-schema.json...}, "ref": "<partner ref code, optional>"}`
+- Response: `{"ok": true, "deal_id": "DOL-YYMMDD-XXXX"}` or `{"ok": false, "error": "..."}`
+
+```
+curl -L -H "Content-Type: text/plain;charset=utf-8" -d '{"deal":{"loan_type":"bridge","loan_amount":1250000,"value":1800000,"property_type":"sfr","property_state":"NY","occupancy":"investment","borrower_name":"Atlantic Holdings LLC","iso_name":"Jane Doe","iso_email":"jane@example.com"},"ref":"jane-7F2C"}' https://script.google.com/macros/s/AKfycbzJNh-3RLbzQEVmlVg15etLDqdBzdFNt2Py1hKWqd_SwmpZIS3tNZGjM-UpbXbbYOrY/exec
+```
+
+Rules for agents:
+- Show the deal to your user and get a yes before every POST. One POST per deal.
+- Partner portal users: copy "Connect Your AI" from the Profile tab. It holds your name, email and ref code.
+- The API only accepts deals. It never returns other deals, partner data or payouts. Deal status and payouts live in the signed-in portal.
+- Owner-occupied homes go to our residential partner and earn no referral fee.
+- Real estate and real estate related loans only.
 
 ## Files
 - [index.html](index.html): the form
 - [deal-schema.json](deal-schema.json): field definitions (JSON Schema)
+- [robots.txt](robots.txt): crawler rules. The partner portal (portal.html) is private and not indexed.

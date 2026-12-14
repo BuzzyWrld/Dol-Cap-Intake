@@ -31,14 +31,38 @@ ISOs can paste their normal deal email into "Paste the deal email". The form rea
 - Prefill with query params using schema field names: `?loan_type=dscr&loan_amount=600000&value=800000&property_type=2_4_unit&property_state=NJ`
 - `window.DOLIntake.fill(obj)`, `window.DOLIntake.getDeal()`, `await window.DOLIntake.submit()`
 
-## ISO rep portal
-`portal.html` (live at `/portal`). Reps open a private link (`/portal#k=…`) once and stay signed in on that device.
+## ISO partner portal
+`portal.html` (live at `/portal`). Partners sign in with their private link (`/portal#k=…`) or with a 6-digit code emailed to the address on the Reps tab (90-day session).
 
-- **Submit a deal** (default view): the same form, embedded, with the rep's name/email/company locked from their profile.
-- **Pipeline**: the rep's own deals with a rep-facing status (Received, In review, Action needed, With lenders, Offer in, Closing, Funded, Declined) and the **Rep update** text from the CRM. Lenders, Next step and internal notes are never sent.
-- **ISO program**: an invite link (`/portal#join=CODE`) that creates a Pending rep under them, plus a one-off deal link (`/?ref=CODE`). One referral level. Parents see their ISOs' deals as status only (product, amount, state, status), never borrower details.
+| Tab | What the partner sees |
+|---|---|
+| Submit a deal | The deal form, embedded, with their name/email/company locked from their profile |
+| Pipeline | Their deals with a stepper (Received, In review, In process, Terms issued, Closing, Completed), dated activity, a **Needs** checklist with per-item upload, and any attribution flag. Deals from partners they brought on show as status only |
+| Wallet | Personal, Referral and All payouts: earned, pending, payable, paid, with the fee rules spelled out |
+| Referrals | Invite link (with the Agreement 4.2 disclaimer in the invite text) and one-off deal link |
+| Profile | Accept the Referral Partner Agreement; upload W-9, ID, bank letter. Payouts stay on hold until DOL marks each verified |
 
-Backend lives in `apps-script/Code.gs` (same web app URL). Rows are written by header name, so CRM columns can be moved. New columns (Rep ID, Parent rep ID, Referred by, Submitted via, Rep update, Status updated) are added to the right end automatically. A `Reps` tab holds reps; only a SHA-256 hash of each portal key is stored. Admin actions are in the Sheet's **DOL Portal** menu: Add a rep, Approve selected rep and send link, Issue new link (turns off the old one), Turn on status-change tracking.
+Partner-facing wording never ties pay to loan size, closing or funding (Agreement 6.2, 3.2, 7.3). Lenders, Next step and internal notes are never sent.
+
+### Payout rules (Settings tab)
+Every rule from the Independent Referral Partner Agreement is a row in the **Settings** tab, so an amendment is a settings change:
+
+| Setting | Default | Source |
+|---|---|---|
+| `fee_basis` | `client_collected` (switch to `all_gross` only after counsel signs off) | 6.2 |
+| `tier_1_pct` / `tier_2_pct` / `tier_3_pct` | 10 / 15 / 20 | Schedule A |
+| `payout_per` | `client` (or `deal`) | Schedule A |
+| `referral_override_pct` | 0 (no override exists in the agreement) | |
+| `attribution_lock_months` | 24 | 1.5 |
+| `net_days` / `clawback_days` | 15 / 90 | 6.3 / 6.4 |
+| `require_tax_docs` | Yes | 6.5, Schedule B |
+
+A deal earns nothing when: Attribution is Self-referral or Existing Account, Hold reason is filled, Occupancy is Owner-occupied, or it is a 1-4 unit home without **Business purpose** and **Docs complete** marked Yes.
+
+### What you fill in on the Deals tab
+`Needs` (one item per line or `;`), `Tier` (1-3), `Business purpose`, `Docs complete`, `Fee collected (client)`, `Fee from lender`, `Fee collected date`, `Client refund date`, `Hold reason`. `Occupancy` and `Attribution` are set by the form. The **Payouts** tab recalculates on every edit; record a payment by filling `Paid date` and `Paid ref` there. Partner uploads land in a private Drive folder ("DOL Portal Uploads") and are logged on the **Uploads** tab. Status changes are logged on **Timeline** and emailed to portal partners.
+
+Backend lives in `apps-script/Code.gs` (same web app URL). Rows are written by header name, so CRM columns can be moved; new columns and tabs are added automatically, nothing is cleared.
 
 ## Link previews and icons
 `og-image.jpg` (1200×630) is the preview card for texts, iMessage, WhatsApp, LinkedIn and Slack. Favicons: `favicon.ico`, `favicon-32.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`. Fonts and colors match dolcapsolutions.com (Playfair Display, DM Sans, gold `#e8c97a` on `#08080e`).
@@ -48,3 +72,11 @@ Served with GitHub Pages from `main` / root. To use a custom domain (e.g. `intak
 1. Repo **Settings → Pages → Custom domain**, enter the subdomain, save.
 2. At the DNS provider add a `CNAME` record: host `intake`, value `buzzywrld.github.io`.
 3. Once DNS resolves, tick **Enforce HTTPS**.
+
+### Accounts and safety (Dec 14)
+- Anyone can open an account at `/portal#signup`. The row lands on the Reps tab as Pending and turns Active when they enter the emailed code. Set Status to Paused to block someone.
+- When an email is verified, earlier public-form deals with that ISO email show in that partner's portal.
+- Public-form submitters get a receipt with a prefilled signup link (Settings `email_iso_receipt`).
+- Every value written to the Sheet is stored as text if it starts with = + - @ (no formula injection). Deal IDs and Received dates come from the server.
+- Possible duplicates are flagged in the `Possible duplicate` column (menu: Flag possible duplicate deals). Nothing is deleted.
+- Alert recipients: Settings tab `alert_emails` (comma separated). Optional Script property `NOTIFY_EXTRA`. Keep personal emails out of this public repo.
