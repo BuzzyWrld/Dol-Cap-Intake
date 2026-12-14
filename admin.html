@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Master Portal | DOL Capital Solutions</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#07070b">
+<meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07070b; --bg2:#0b0b11; --panel:#0f0f16; --raise:#14141d; --line:#1d1d27; --line2:#2a2a36;
+  --gold:#c9a24a; --gold2:#e8c97a;
+  --text:#efeae0; --muted:#9a958c; --dim:#68645e; --ok:#86d3a3; --warn:#ff9b88; --blue:#9fb7ff;
+  --serif:'Playfair Display',Georgia,serif; --sans:'DM Sans',system-ui,sans-serif;
+  --e:cubic-bezier(.2,.8,.2,1); --r:12px; --pad:clamp(16px,4vw,44px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--text);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;min-height:100vh;overflow-x:clip;font-variant-numeric:tabular-nums}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(70% 50% at 0% 0%,rgba(201,162,74,.10),transparent 60%)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.35;
+  background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+  background-size:56px 56px;mask-image:radial-gradient(80% 60% at 30% 0%,#000,transparent 75%);-webkit-mask-image:radial-gradient(80% 60% at 30% 0%,#000,transparent 75%)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+a{color:var(--gold2);text-decoration:none}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--gold2);outline-offset:2px;border-radius:6px}
+
+.app{position:relative;z-index:1;min-height:100vh;padding-bottom:calc(90px + var(--safe-b))}
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:24px;padding:14px var(--pad);border-bottom:1px solid var(--line)}
+.bar::before{content:"";position:absolute;inset:0;background:rgba(7,7,11,.88);z-index:-1}
+.logo{display:flex;align-items:baseline;gap:10px;color:var(--text);white-space:nowrap}
+.logo b{font-family:var(--serif);font-weight:600;font-size:21px;color:var(--gold2)}
+.logo span{font-size:12px;color:#141210;background:var(--gold2);padding:2px 8px;border-radius:20px;font-weight:600;letter-spacing:.02em}
+.tabs{display:flex;gap:2px;margin-left:auto}
+.tabs button{position:relative;display:flex;align-items:center;gap:7px;padding:10px 13px;color:var(--muted);font-weight:500;font-size:14px}
+.tabs button::after{content:"";position:absolute;left:13px;right:13px;bottom:-15px;height:2px;background:var(--gold2);transform:scaleX(0);transition:transform .35s var(--e)}
+.tabs button:hover,.tabs button.on{color:var(--text)}
+.tabs button.on::after{transform:none}
+.n{min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--warn);color:#1a0d0a;font-size:11px;font-weight:700;display:inline-grid;place-items:center}
+.who{font-size:12.5px;color:var(--dim);margin-left:8px;white-space:nowrap}
+.who button{color:var(--muted);text-decoration:underline;margin-left:6px}
+
+main{max-width:1240px;margin:0 auto;padding:34px var(--pad) 40px}
+.view{animation:in .45s var(--e)}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+h1{font-family:var(--serif);font-weight:500;font-size:clamp(34px,5vw,50px);line-height:.98;letter-spacing:-.025em;text-align:center}
+h1 em{font-style:italic;color:var(--gold2)}
+h2{font-family:var(--serif);font-weight:500;font-size:23px;letter-spacing:-.015em;margin:34px 0 12px;text-align:center}
+.lead{color:var(--muted);margin:10px auto 26px;font-size:15px;text-align:center;max-width:560px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 18px;border-radius:10px;font-weight:600;font-size:14px;transition:transform .2s var(--e),filter .2s,background .2s;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#141210}
+.btn.gold:disabled{background:var(--raise);color:var(--dim);cursor:not-allowed}
+.btn.line{background:var(--raise)}
+.btn.line:hover{background:var(--line2)}
+.btn.ok{background:rgba(134,211,163,.14);color:var(--ok)}
+.btn.no{background:rgba(255,155,136,.12);color:var(--warn)}
+.btn.sm{height:34px;padding:0 12px;font-size:13px}
+
+.figs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:10px}
+.fig{padding:18px 10px 16px;border-left:1px solid var(--line);text-align:center;cursor:pointer;transition:background .2s}
+.fig:hover{background:rgba(255,255,255,.02)}
+.fig:first-child{border-left:0}
+.fig small{display:block;font-size:12.5px;color:var(--muted)}
+.fig b{display:block;font-weight:300;font-size:clamp(26px,3.2vw,36px);letter-spacing:-.02em;line-height:1.1;margin-top:4px}
+.fig.warn b{color:var(--warn)} .fig.gold b{color:var(--gold2)} .fig.ok b{color:var(--ok)}
+
+.tools{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:16px}
+.seg{display:inline-flex;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.seg button{flex:none;padding:8px 14px;border-radius:9px;color:var(--muted);font-weight:500;font-size:13.5px;white-space:nowrap}
+.seg button.on{background:var(--raise);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
+.search{height:42px;width:260px;max-width:100%;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+
+/* list rows */
+.list{display:flex;flex-direction:column;gap:8px}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.item.open{background:var(--bg2);border-color:var(--line2)}
+.ih{display:grid;grid-template-columns:118px minmax(0,1.6fr) minmax(0,1fr) 96px 132px;gap:14px;align-items:center;padding:14px 18px;width:100%;text-align:left;cursor:pointer}
+.ih .id{font-size:12.5px;color:var(--dim);font-weight:500}
+.ih .t{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ih .s{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ih .amt{font-weight:300;font-size:21px;letter-spacing:-.02em;text-align:right}
+.pill{justify-self:end;font-size:12px;font-weight:600;padding:5px 10px;border-radius:20px;background:var(--raise);color:var(--muted);white-space:nowrap}
+.pill.act{background:rgba(255,155,136,.12);color:var(--warn)}
+.pill.go{background:rgba(232,201,122,.12);color:var(--gold2)}
+.pill.done{background:rgba(134,211,163,.12);color:var(--ok)}
+.tags{grid-column:2/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:-4px}
+.tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--raise);color:var(--muted)}
+.tag.w{color:var(--warn);background:rgba(255,155,136,.1)}
+.tag.b{color:var(--blue);background:rgba(159,183,255,.1)}
+.next{grid-column:2/-1;font-size:13px;color:var(--text);opacity:.85}
+.next::before{content:"Next: ";color:var(--gold2);font-weight:600}
+
+.body{padding:6px 18px 20px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:26px;border-top:1px solid var(--line)}
+.body h3{font-size:12px;font-weight:600;color:var(--muted);margin:14px 0 10px;letter-spacing:.02em}
+.f{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.f label{font-size:12px;color:var(--muted)}
+.f input,.f select,.f textarea{width:100%;background:var(--raise);border:1px solid var(--line2);border-radius:9px;padding:10px 12px;font-size:14px}
+.f textarea{min-height:70px;resize:vertical}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-bottom:10px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--gold)}
+.kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px 12px;font-size:13.5px}
+.kv dt{color:var(--dim)} .kv dd{overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--muted);background:var(--raise);border-radius:8px;padding:10px 12px;white-space:pre-wrap;max-height:180px;overflow:auto}
+.gate-msg{font-size:13px;padding:10px 12px;border-radius:8px;background:rgba(255,155,136,.08);color:#ffcdc3}
+.gate-msg.okm{background:rgba(134,211,163,.08);color:var(--ok)}
+.save{display:flex;gap:10px;align-items:center;margin-top:6px}
+.save small{color:var(--muted)}
+
+/* simple rows (claims, payouts, partners, today) */
+.r{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.r .t{font-weight:600;font-size:14.5px}
+.r .s{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere;white-space:pre-wrap}
+.r .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.r input.ref{height:34px;width:130px;padding:0 10px;border-radius:8px;border:1px solid var(--line2);background:var(--raise);font-size:13px}
+.r select{height:34px;padding:0 8px;border-radius:8px;border:1px solid var(--line2);background:var(--raise);font-size:13px}
+.ticks{display:flex;gap:6px}
+.tick{height:30px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:600;background:var(--raise);color:var(--dim)}
+.tick.on{background:rgba(134,211,163,.14);color:var(--ok)}
+.amtb{font-weight:300;font-size:20px;letter-spacing:-.02em}
+.empty{padding:40px 20px;text-align:center;color:var(--muted);border:1px dashed var(--line2);border-radius:var(--r)}
+.todo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.todo .r{grid-template-columns:auto minmax(0,1fr) auto;cursor:pointer}
+.todo .r:hover{border-color:var(--line2)}
+.ico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--raise);color:var(--gold2)}
+.ico.w{color:var(--warn)}
+
+/* gate */
+.gate{max-width:420px;margin:12vh auto 0;padding:0 var(--pad);text-align:center;position:relative;z-index:1}
+.gate .mark{width:64px;height:64px;margin:0 auto 22px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(140deg,var(--gold2),var(--gold));color:#141210}
+.gate .mark svg{width:30px;height:30px;stroke-width:1.8}
+.gate input{width:100%;height:52px;margin-top:22px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);padding:0 16px;font-size:16px;text-align:center}
+.gate input.code{letter-spacing:.5em;font-size:22px}
+.gate .btn{width:100%;height:50px;margin-top:12px}
+.gate .msg{min-height:22px;margin-top:12px;font-size:13.5px;color:var(--warn)}
+.gate .alt{margin-top:6px;font-size:13px;color:var(--muted)}
+.gate .alt button{color:var(--gold2)}
+
+.toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translate(-50%,20px);opacity:0;background:var(--raise);border:1px solid var(--line2);padding:11px 18px;border-radius:10px;font-size:14px;z-index:50;transition:.3s var(--e);pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.err{color:var(--warn)}
+.loading{text-align:center;color:var(--dim);padding:60px 0}
+
+.tbar{display:none}
+@media (max-width:900px){
+  .tabs,.who{display:none}
+  .bar{justify-content:space-between}
+  .tbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;padding:6px 6px calc(6px + var(--safe-b));border-top:1px solid var(--line)}
+  .tbar::before{content:"";position:absolute;inset:0;background:rgba(9,9,14,.95);z-index:-1}
+  .tbar button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;min-height:52px;color:var(--dim);font-size:11px;font-weight:500;position:relative}
+  .tbar button.on{color:var(--gold2)}
+  .tbar .n{position:absolute;top:2px;left:calc(50% + 6px);min-width:17px;height:17px;font-size:10px}
+  .figs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fig:nth-child(odd){border-left:0}
+  .fig:nth-child(n+3){border-top:1px solid var(--line)}
+  .fig:last-child{grid-column:1/-1}
+  .ih{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px}
+  .ih .id{grid-column:1/-1}
+  .ih .iso{display:none}
+  .ih .amt{grid-row:2;grid-column:2}
+  .ih .pill{grid-column:2;grid-row:3}
+  .ih .who2{grid-column:1;grid-row:3}
+  .tags,.next{grid-column:1/-1}
+  .body{grid-template-columns:minmax(0,1fr);gap:4px;padding:4px 14px 18px}
+  .r{grid-template-columns:minmax(0,1fr);gap:10px}
+  .r .acts{justify-content:flex-start}
+  .todo{grid-template-columns:minmax(0,1fr)}
+  .todo .r{grid-template-columns:auto minmax(0,1fr) auto}
+  .search{width:100%}
+  .lbl-d{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-deals" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h8M8 16h5"/></symbol>
+  <symbol id="i-claim" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></symbol>
+  <symbol id="i-pay" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/></symbol>
+  <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+</svg>
+
+<!-- sign in -->
+<section class="gate" id="gate" hidden>
+  <div class="mark"><svg class="i"><use href="#i-lock"/></svg></div>
+  <h1>Master <em>Portal.</em></h1>
+  <p class="lead" id="g-lead">DOL team only.</p>
+  <form id="g-form" autocomplete="on">
+    <input id="g-email" type="email" inputmode="email" autocomplete="email" placeholder="Your work email" required>
+    <input id="g-code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" hidden>
+    <button class="btn gold" id="g-btn" type="submit">Send Code</button>
+  </form>
+  <div class="msg" id="g-msg" role="status"></div>
+  <div class="alt" id="g-alt" hidden>Wrong email? <button type="button" id="g-back">Start over</button></div>
+</section>
+
+<div class="app" id="app" hidden>
+  <header class="bar">
+    <a class="logo" href="#today"><b>DOL</b><span>MASTER</span></a>
+    <nav class="tabs" id="tabs">
+      <button data-v="today"><svg class="i"><use href="#i-home"/></svg>Today</button>
+      <button data-v="deals"><svg class="i"><use href="#i-deals"/></svg>Deals</button>
+      <button data-v="claims"><svg class="i"><use href="#i-claim"/></svg>Claims <span class="n" data-n="claims" hidden></span></button>
+      <button data-v="payouts"><svg class="i"><use href="#i-pay"/></svg>Payouts <span class="n" data-n="payouts" hidden></span></button>
+      <button data-v="partners"><svg class="i"><use href="#i-team"/></svg>Partners <span class="n" data-n="partners" hidden></span></button>
+    </nav>
+    <div class="who"><span id="who"></span><button id="out">Sign out</button></div>
+  </header>
+  <main>
+    <div id="view"><div class="loading">Loading the desk…</div></div>
+  </main>
+  <nav class="tbar" id="tbar">
+    <button data-v="today"><svg class="i"><use href="#i-home"/></svg>Today</button>
+    <button data-v="deals"><svg class="i"><use href="#i-deals"/></svg>Deals</button>
+    <button data-v="claims"><svg class="i"><use href="#i-claim"/></svg>Claims<span class="n" data-n="claims" hidden></span></button>
+    <button data-v="payouts"><svg class="i"><use href="#i-pay"/></svg>Pay<span class="n" data-n="payouts" hidden></span></button>
+    <button data-v="partners"><svg class="i"><use href="#i-team"/></svg>Partners<span class="n" data-n="partners" hidden></span></button>
+  </nav>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+  const ENDPOINT = 'https://script.google.com/macros/s/AKfycbzJNh-3RLbzQEVmlVg15etLDqdBzdFNt2Py1hKWqd_SwmpZIS3tNZGjM-UpbXbbYOrY/exec';
+  const KEY = 'dol_admin_key';
+  const $ = s => document.querySelector(s);
+  let key = localStorage.getItem(KEY) || '', data = null, view = 'today', dealFilter = 'open', q = '', openId = '';
+
+  async function api(body) {
+    if (window.DOL_ADMIN_API) return window.DOL_ADMIN_API(body); // preview only
+    const r = await fetch(ENDPOINT, {method: 'POST', body: JSON.stringify(body)}); // text/plain: no CORS preflight
+    return r.json();
+  }
+  async function call(action, extra) {
+    const res = await api(Object.assign({action, key}, extra || {}));
+    if (res && res.error === 'invalid_key') { signOut(true); throw new Error('signed_out'); }
+    return res;
+  }
+
+  /* ---------- tiny DOM helpers: all data goes in as text, never HTML ---------- */
+  function el(tag, attrs, ...kids) {
+    const n = document.createElement(tag);
+    for (const k in attrs || {}) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else if (k === 'text') n.textContent = v; else n.setAttribute(k, v === true ? '' : v);
+    }
+    kids.flat(Infinity).forEach(c => { if (c != null && c !== false) n.append(c instanceof Node ? c : document.createTextNode(String(c))); });
+    return n;
+  }
+  const icon = id => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'i'); const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + id); s.append(u); return s; };
+  const money = n => n == null || n === '' ? '' : n >= 1e6 ? '$' + (+(n / 1e6).toFixed(2)) + 'M' : n >= 1e3 ? '$' + Math.round(n / 1e3) + 'K' : '$' + Math.round(n);
+  const money2 = n => '$' + (n || 0).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const day = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleDateString('en-US', {month: 'short', day: 'numeric'}); };
+  const ago = s => { const d = new Date(s); if (isNaN(d)) return ''; const n = Math.floor((Date.now() - d) / 864e5); return n <= 0 ? 'today' : n === 1 ? '1 day ago' : n + ' days ago'; };
+  const ymd = s => { const d = new Date(s); return isNaN(d) ? '' : d.toISOString().slice(0, 10); };
+  function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => t.className = 'toast', 2600); }
+  const pillClass = s => /^(Need docs|Need info|On hold)$/.test(s) ? 'act' : /^(Out to lenders|Term sheet|Closing)$/.test(s) ? 'go' : s === 'Closed' ? 'done' : '';
+
+  /* ---------- sign in ---------- */
+  let gStage = 'email';
+  function showGate(msg) {
+    $('#app').hidden = true; $('#gate').hidden = false;
+    gStage = 'email'; $('#g-code').hidden = true; $('#g-email').hidden = false; $('#g-alt').hidden = true;
+    $('#g-btn').textContent = 'Send Code'; $('#g-lead').textContent = 'DOL team only.'; $('#g-msg').textContent = msg || '';
+    $('#g-email').focus();
+  }
+  $('#g-back').onclick = () => showGate('');
+  $('#g-form').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('#g-email').value.trim(), btn = $('#g-btn');
+    btn.disabled = true; $('#g-msg').textContent = '';
+    try {
+      if (gStage === 'email') {
+        const r = await api({action: 'admin_start', email});
+        if (!r.ok) { $('#g-msg').textContent = 'Enter a valid email.'; return; }
+        gStage = 'code'; $('#g-email').hidden = true; $('#g-code').hidden = false; $('#g-code').value = ''; $('#g-code').focus();
+        $('#g-lead').textContent = 'If that email is on the DOL team list, a 6-digit code is on its way.';
+        btn.textContent = 'Open The Desk'; $('#g-alt').hidden = false;
+      } else {
+        const r = await api({action: 'admin_verify', email, code: $('#g-code').value});
+        if (r.ok) { key = r.key; localStorage.setItem(KEY, key); start(); return; }
+        $('#g-msg').textContent = r.error === 'bad_code' ? 'That code is not right.' : r.error === 'too_many' ? 'Too many tries. Wait a few hours.' : 'Code expired. Start over.';
+      }
+    } catch (_) { $('#g-msg').textContent = 'Could not reach the server. Try again.'; }
+    finally { btn.disabled = false; }
+  };
+  function signOut(expired) {
+    if (!expired && key) api({action: 'admin_signout', key}).catch(() => {});
+    key = ''; localStorage.removeItem(KEY); data = null; showGate(expired ? 'Signed out. Sign in again.' : '');
+  }
+  $('#out').onclick = () => signOut(false);
+
+  /* ---------- data ---------- */
+  async function load(quiet) {
+    try {
+      const r = await call('admin_overview');
+      if (!r.ok) { toast('Could not load: ' + (r.error || 'error'), true); return; }
+      data = r; $('#who').textContent = r.me; badges(); render();
+    } catch (e) { if (e.message !== 'signed_out' && !quiet) toast('Could not reach the server.', true); }
+  }
+  function badges() {
+    const t = data.totals, set = (k, n) => document.querySelectorAll('[data-n="' + k + '"]').forEach(b => { b.hidden = !n; b.textContent = n; });
+    set('claims', t.claims); set('payouts', data.payouts.filter(p => p.status === 'Payable').length); set('partners', t.pending_reps);
+  }
+  function go(v) { location.hash = v; }
+  window.addEventListener('hashchange', route);
+  function route() {
+    const h = location.hash.slice(1);
+    view = ['today', 'deals', 'claims', 'payouts', 'partners'].indexOf(h) >= 0 ? h : 'today';
+    document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === view));
+    if (data) render();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => go(b.dataset.v));
+
+  function render() {
+    const v = $('#view'); v.replaceChildren();
+    const box = el('div', {class: 'view'});
+    ({today: vToday, deals: vDeals, claims: vClaims, payouts: vPayouts, partners: vPartners})[view](box);
+    v.append(box);
+  }
+
+  /* ---------- today ---------- */
+  function vToday(box) {
+    const t = data.totals, open = data.deals.filter(d => !/^(Closed|Dead)$/.test(d.status));
+    box.append(el('h1', {}, 'The ', el('em', {}, 'Desk.')), el('p', {class: 'lead', text: 'Every deal, every partner, one screen.'}));
+    const fig = (label, val, cls, onclick) => el('div', {class: 'fig ' + (cls || ''), onclick}, el('small', {text: label}), el('b', {text: val}));
+    box.append(el('div', {class: 'figs'},
+      fig('Open deals', t.open, '', () => { dealFilter = 'open'; go('deals'); }),
+      fig('Open volume', money(t.open_volume), 'gold', () => { dealFilter = 'open'; go('deals'); }),
+      fig('Gone quiet', t.stale, t.stale ? 'warn' : '', () => { dealFilter = 'stale'; go('deals'); }),
+      fig('Claims', t.claims, t.claims ? 'warn' : '', () => go('claims')),
+      fig('Payable', money2(t.payable), t.payable ? 'ok' : '', () => go('payouts'))));
+    box.append(el('h2', {text: 'Needs You'}));
+    const items = [];
+    data.claims.filter(c => c.status === 'Pending').forEach(c => items.push(['claim', 'w', c.partner + ' claims ' + (c.deal_id || c.type), c.evidence || c.detail, () => go('claims')]));
+    data.payouts.filter(p => p.status === 'Payable').forEach(p => items.push(['pay', '', 'Pay ' + p.partner + ' ' + money2(p.amount), p.deal_id + (p.requested ? ' · requested' : ''), () => go('payouts')]));
+    data.reps.filter(r => r.status === 'Pending').forEach(r => items.push(['team', '', r.name + ' is waiting', r.email + ' · not verified yet', () => go('partners')]));
+    open.filter(d => d.stale).sort((a, b) => String(a.status_updated).localeCompare(String(b.status_updated)))
+      .forEach(d => items.push(['clock', 'w', d.id.slice(-4) + ' · ' + (d.address || d.borrower || d.product) + ' is quiet', (d.next_step || 'No next step set') + ' · ' + ago(d.status_updated), () => openDeal(d.id)]));
+    open.filter(d => !d.next_step && !d.stale).forEach(d => items.push(['alert', '', d.id.slice(-4) + ' has no next step', (d.address || d.borrower || d.product) + ' · ' + d.status, () => openDeal(d.id)]));
+    data.deals.filter(d => d.dup_of && d.status !== 'Dead').forEach(d => items.push(['deals', '', d.id.slice(-4) + ' looks like a duplicate', String(d.dup_of), () => openDeal(d.id)]));
+    if (!items.length) { box.append(el('div', {class: 'empty', text: 'Nothing waiting on you.'})); return; }
+    box.append(el('div', {class: 'todo'}, items.slice(0, 40).map(([ic, w, t1, t2, fn]) =>
+      el('div', {class: 'r', onclick: fn, role: 'button', tabindex: 0}, el('div', {class: 'ico ' + w}, icon(ic)), el('div', {}, el('div', {class: 't', text: t1}), el('div', {class: 's', text: t2})), el('span', {class: 's', text: '›'})))));
+  }
+  function openDeal(id) { openId = id; dealFilter = 'all'; q = ''; go('deals'); setTimeout(() => { const n = document.getElementById('d-' + id); if (n) n.scrollIntoView({block: 'start', behavior: 'smooth'}); }, 60); }
+
+  /* ---------- deals ---------- */
+  const FILTERS = [['open', 'Open'], ['stale', 'Quiet'], ['needs', 'Waiting on docs'], ['holds', 'Holds'], ['unassigned', 'No partner'], ['dups', 'Duplicates'], ['done', 'Closed / Dead'], ['all', 'All']];
+  function vDeals(box) {
+    box.append(el('h1', {}, 'All ', el('em', {}, 'Deals.')), el('p', {class: 'lead', text: 'Change it here and the partner sees it.'}));
+    const seg = el('div', {class: 'seg'}, FILTERS.map(([k, l]) => el('button', {class: dealFilter === k ? 'on' : '', onclick: () => { dealFilter = k; render(); }}, l)));
+    const s = el('input', {class: 'search', type: 'search', placeholder: 'Search ID, address, borrower, ISO', value: q});
+    s.oninput = () => { q = s.value; draw(); };
+    box.append(el('div', {class: 'tools'}, seg, s));
+    const list = el('div', {class: 'list'}); box.append(list);
+    function draw() {
+      const qq = q.trim().toLowerCase();
+      const rows = data.deals.filter(d => {
+        const open = !/^(Closed|Dead)$/.test(d.status);
+        const ok = {open, stale: d.stale, needs: open && !!d.needs.trim(), holds: open && !!d.hold_reason, unassigned: !d.rep_id, dups: !!d.dup_of && d.status !== 'Dead', done: !open, all: true}[dealFilter];
+        return ok && (!qq || [d.id, d.address, d.city, d.state, d.borrower, d.iso, d.iso_company, d.iso_email, d.rep_name, d.product, d.lender].join(' ').toLowerCase().indexOf(qq) >= 0);
+      });
+      list.replaceChildren(...(rows.length ? rows.map(dealRow) : [el('div', {class: 'empty', text: 'No deals here.'})]));
+    }
+    draw();
+    if (s.value) s.focus();
+  }
+  function dealRow(d) {
+    const isOpen = openId === d.id;
+    const tags = [];
+    if (d.stale) tags.push(el('span', {class: 'tag w', text: 'Quiet ' + ago(d.status_updated)}));
+    if (d.hold_reason) tags.push(el('span', {class: 'tag w', text: 'Hold'}));
+    if (d.needs.trim()) tags.push(el('span', {class: 'tag w', text: 'Waiting on docs'}));
+    if (d.dup_of) tags.push(el('span', {class: 'tag', text: 'Duplicate?'}));
+    if (!d.rep_id) tags.push(el('span', {class: 'tag b', text: d.attr_status || 'No partner yet'}));
+    if (d.occupancy === 'Owner-occupied') tags.push(el('span', {class: 'tag w', text: 'Owner-occupied'}));
+    if (/^(MCA|Business Capital)$/.test(d.product)) tags.push(el('span', {class: 'tag', text: d.product}));
+    const head = el('button', {class: 'ih', 'aria-expanded': isOpen ? 'true' : 'false', onclick: () => { openId = isOpen ? '' : d.id; render(); }},
+      el('span', {class: 'id', text: d.id}),
+      el('div', {}, el('div', {class: 't', text: [d.address, d.city].filter(Boolean).join(', ') || d.borrower || d.product || 'Deal'}), el('div', {class: 's', text: [d.product, d.state, d.borrower].filter(Boolean).join(' · ')})),
+      el('div', {class: 'who2'}, el('div', {class: 's iso', text: d.rep_name || d.iso || 'Unknown'}), el('div', {class: 's', text: d.lender ? 'Lender: ' + d.lender : day(d.received)})),
+      el('span', {class: 'amt', text: money(d.amount)}),
+      el('span', {class: 'pill ' + pillClass(d.status), text: d.status}),
+      tags.length ? el('div', {class: 'tags'}, tags) : null,
+      d.next_step ? el('div', {class: 'next', text: d.next_step}) : null);
+    const item = el('div', {class: 'item' + (isOpen ? ' open' : ''), id: 'd-' + d.id}, head);
+    if (isOpen) item.append(dealBody(d));
+    return item;
+  }
+  function field(label, node) { return el('div', {class: 'f'}, el('label', {text: label}), node); }
+  function dealBody(d) {
+    const f = {};
+    const inp = (k, v, type) => f[k] = el('input', {type: type || 'text', value: v == null ? '' : v});
+    const ta = (k, v, ph) => { const t = el('textarea', {placeholder: ph || ''}); t.value = v || ''; return f[k] = t; };
+    const sel = (k, v, opts) => { const s = el('select', {}, opts.map(o => el('option', {value: o[0], text: o[1]}))); s.value = v; return f[k] = s; };
+    const chk = (k, v, label) => { f[k] = el('input', {type: 'checkbox'}); f[k].checked = !!v; return el('label', {class: 'chk'}, f[k], label); };
+    const statusOpts = data.statuses.map(s => [s, s + '  →  partner sees ' + (data.partner_statuses[s] || s)]);
+    const repOpts = [['', 'No partner']].concat(data.reps.map(r => [r.rep_id, r.rep_id + ' · ' + r.name]));
+
+    const left = el('div', {},
+      el('h3', {text: 'STATUS'}),
+      field('Status', sel('status', d.status, statusOpts)),
+      field('Next step (internal)', ta('next_step', d.next_step, 'Who does what by when')),
+      field('What we need from the partner (one per line, they see this)', ta('needs', d.needs, 'Bank statements\nPayoff letter')),
+      field('Update the partner sees', ta('rep_update', d.rep_update, 'One line, plain words')),
+      el('div', {class: 'f2'}, field('Lender (internal)', inp('lender', d.lender)), field('Hold reason', inp('hold_reason', d.hold_reason))),
+      el('h3', {text: 'PARTNER AND PAY'}),
+      el('div', {class: 'f2'}, field('Partner', sel('rep_id', d.rep_id, repOpts)), field('Tier', sel('tier', String(d.tier || ''), [['', 'Default'], ['1', 'Tier 1'], ['2', 'Tier 2'], ['3', 'Tier 3']]))),
+      el('div', {class: 'f2'}, field('Fee collected from client', inp('fee_client', d.fee_client)), field('Fee from lender', inp('fee_lender', d.fee_lender))),
+      el('div', {class: 'f2'}, field('Fee collected date', inp('fee_date', ymd(d.fee_date), 'date')), field('Client refund date', inp('refund_date', ymd(d.refund_date), 'date'))),
+      chk('bp_verified', d.bp_verified, 'Business purpose documented'), chk('docs_complete', d.docs_complete, 'Docs complete'),
+      el('div', {class: 'gate-msg' + (d.pay_gate ? '' : ' okm'), text: d.pay_gate ? 'Pays nothing yet: ' + d.pay_gate : 'Eligible to pay once a fee is collected.'}));
+    const btn = el('button', {class: 'btn gold', text: 'Save'}), msg = el('small');
+    btn.onclick = async () => {
+      const fields = {};
+      Object.keys(f).forEach(k => { fields[k] = f[k].type === 'checkbox' ? (f[k].checked ? 'Yes' : '') : f[k].value; });
+      btn.disabled = true; msg.textContent = 'Saving…';
+      try {
+        const r = await call('admin_update_deal', {deal_id: d.id, fields});
+        if (r.ok) { toast(r.unchanged ? 'No changes' : 'Saved. Partner portal updated.'); await load(true); }
+        else { msg.textContent = ({bad_status: 'Pick a status.', bad_rep: 'Unknown partner.', bad_date: 'Check the dates.', bad_amount: 'Fees must be numbers.', bad_tier: 'Tier is 1, 2 or 3.'})[r.error] || 'Could not save.'; }
+      } catch (_) { msg.textContent = 'Could not reach the server.'; }
+      finally { btn.disabled = false; }
+    };
+    left.append(el('div', {class: 'save'}, btn, msg));
+
+    const kv = (pairs) => el('dl', {class: 'kv'}, pairs.filter(p => p[1]).map(p => [el('dt', {text: p[0]}), el('dd', {}, p[2] ? el('a', {href: p[1], target: '_blank', rel: 'noopener noreferrer', text: 'Open'}) : String(p[1]))]));
+    const safeUrl = u => /^https:\/\//i.test(String(u || '')) ? u : '';
+    const right = el('div', {},
+      el('h3', {text: 'DEAL'}),
+      kv([['Received', day(d.received)], ['Product', [d.product, d.purpose, d.asset].filter(Boolean).join(' · ')], ['Amount', money(d.amount)], ['Value', money(d.value)],
+        ['Address', [d.address, d.city, d.state].filter(Boolean).join(', ')], ['Borrower', d.borrower], ['Credit', d.credit], ['Occupancy', d.occupancy],
+        ['Docs', safeUrl(d.docs_link), true], ['Folder', safeUrl(d.docs_folder), true]]),
+      el('h3', {text: 'WHO SENT IT'}),
+      kv([['Form ISO', [d.iso, d.iso_company].filter(Boolean).join(' · ')], ['Email', d.iso_email], ['Phone', d.iso_phone],
+        ['Via', d.submitted_via || d.source], ['Attribution', d.attr_status], ['Note', d.attr_note], ['Lock check', d.attribution], ['Duplicate of', d.dup_of]]),
+      d.uploads && d.uploads.length ? [el('h3', {text: 'UPLOADS'}), el('div', {}, d.uploads.map(u => el('div', {class: 's'}, safeUrl(u.url) ? el('a', {href: u.url, target: '_blank', rel: 'noopener noreferrer', text: u.file || u.need || 'File'}) : (u.file || ''))))] : null,
+      d.notes ? [el('h3', {text: 'NOTES FROM THE FORM'}), el('div', {class: 'note', text: d.notes})] : null);
+    return el('div', {class: 'body'}, left, right);
+  }
+
+  /* ---------- claims ---------- */
+  function vClaims(box) {
+    box.append(el('h1', {}, 'Who ', el('em', {}, 'Sent It.')), el('p', {class: 'lead', text: 'Approve only when the borrower confirms who referred them.'}));
+    const pend = data.claims.filter(c => c.status === 'Pending'), done = data.claims.filter(c => c.status !== 'Pending').slice(0, 30);
+    if (!pend.length) box.append(el('div', {class: 'empty', text: 'No claims waiting.'}));
+    box.append(el('div', {class: 'list'}, pend.map(c => {
+      const deal = data.deals.find(d => d.id === c.deal_id);
+      const note = el('input', {class: 'ref', placeholder: 'Note (optional)'});
+      const decide = async (decision) => {
+        try { const r = await call('admin_claim', {claim_id: c.id, decision, note: note.value}); if (r.ok) { toast('Claim ' + decision.toLowerCase()); load(true); } else toast('Could not save: ' + r.error, true); }
+        catch (_) { toast('Could not reach the server.', true); }
+      };
+      return el('div', {class: 'r'},
+        el('div', {}, el('div', {class: 't', text: c.partner + ' · ' + (c.type === 'Submitter' ? 'says ' + c.deal_id + ' is theirs' : c.type.toLowerCase() + ': ' + c.detail)}),
+          el('div', {class: 's', text: (deal ? [deal.address, deal.city].filter(Boolean).join(', ') + ' · ' + money(deal.amount) + '\n' : '') + (c.evidence || '') + (c.note ? '\n' + c.note : '')})),
+        el('div', {class: 's', text: day(c.time)}),
+        el('div', {class: 'acts'}, note, el('button', {class: 'btn ok sm', onclick: () => decide('Approved'), text: 'Approve'}), el('button', {class: 'btn no sm', onclick: () => decide('Rejected'), text: 'Reject'})));
+    })));
+    if (done.length) {
+      box.append(el('h2', {text: 'Decided'}));
+      box.append(el('div', {class: 'list'}, done.map(c => el('div', {class: 'r'},
+        el('div', {}, el('div', {class: 't', text: c.partner + ' · ' + (c.deal_id || c.type)}), el('div', {class: 's', text: c.note || c.detail})),
+        el('div', {class: 's', text: day(c.time)}), el('span', {class: 'pill ' + (c.status === 'Approved' ? 'done' : 'act'), text: c.status})))));
+    }
+  }
+
+  /* ---------- payouts ---------- */
+  function vPayouts(box) {
+    const pays = data.payouts, sum = f => pays.filter(f).reduce((s, p) => s + p.amount, 0);
+    box.append(el('h1', {}, 'Partner ', el('em', {}, 'Payouts.')), el('p', {class: 'lead', text: 'Pay on fees collected. Net 15. Mark paid with the transfer reference.'}));
+    const fig = (l, v, c) => el('div', {class: 'fig ' + c}, el('small', {text: l}), el('b', {text: v}));
+    box.append(el('div', {class: 'figs', style: 'grid-template-columns:repeat(3,minmax(0,1fr))'},
+      fig('Payable now', money2(sum(p => p.status === 'Payable')), 'ok'), fig('Pending', money2(sum(p => p.status === 'Pending' || /^On hold/.test(p.status))), 'gold'), fig('Paid', money2(sum(p => p.status === 'Paid')), '')));
+    const order = s => s === 'Payable' ? 0 : /^(Pending|On hold)/.test(s) ? 1 : s === 'Paid' ? 2 : 3;
+    const list = pays.filter(p => p.amount > 0 || p.status !== 'Not payable').sort((a, b) => order(a.status) - order(b.status));
+    if (!list.length) { box.append(el('div', {class: 'empty', text: 'No collected fees yet. Payouts appear when you enter a fee on a deal.'})); return; }
+    box.append(el('div', {class: 'list'}, list.map(p => {
+      const acts = el('div', {class: 'acts'});
+      if (p.status === 'Payable') {
+        const ref = el('input', {class: 'ref', placeholder: 'Transfer ref'});
+        acts.append(ref, el('button', {class: 'btn ok sm', text: 'Mark Paid', onclick: async () => {
+          if (!ref.value.trim()) { ref.focus(); toast('Add the transfer reference first', true); return; }
+          try { const r = await call('admin_payout', {payout_id: p.id, paid_ref: ref.value}); if (r.ok) { toast('Marked paid'); load(true); } else toast('Could not save: ' + r.error, true); }
+          catch (_) { toast('Could not reach the server.', true); }
+        }}));
+      } else acts.append(el('span', {class: 'pill ' + (p.status === 'Paid' ? 'done' : /^On hold|Needs/.test(p.status) ? 'act' : ''), text: p.status}));
+      return el('div', {class: 'r'},
+        el('div', {}, el('div', {class: 't', text: p.partner + ' · ' + p.type}), el('div', {class: 's', text: p.deal_id + (p.client ? ' · ' + p.client : '') + ' · ' + p.reason + (p.requested ? ' · payout requested' : '') + (p.paid_ref ? ' · ref ' + p.paid_ref : '')})),
+        el('div', {}, el('div', {class: 'amtb', text: money2(p.amount)}), el('div', {class: 's', text: p.paid ? 'Paid ' + day(p.paid) : p.payable ? 'Due ' + day(p.payable) : ''})),
+        acts);
+    })));
+  }
+
+  /* ---------- partners ---------- */
+  function vPartners(box) {
+    box.append(el('h1', {}, 'The ', el('em', {}, 'Network.')), el('p', {class: 'lead', text: 'Pause someone and their portal locks right away. Tick W-9, ID and bank once checked.'}));
+    if (!data.reps.length) { box.append(el('div', {class: 'empty', text: 'No partners have signed up yet. Send them intake.dolcapsolutions.com/portal#signup'})); return; }
+    const reps = data.reps.slice().sort((a, b) => (a.status === 'Pending' ? 0 : 1) - (b.status === 'Pending' ? 0 : 1) || b.deals - a.deals);
+    box.append(el('div', {class: 'list'}, reps.map(r => {
+      const save = async (fields, msg) => {
+        try { const res = await call('admin_rep', {rep_id: r.rep_id, fields}); if (res.ok) { toast(msg); load(true); } else toast('Could not save: ' + res.error, true); }
+        catch (_) { toast('Could not reach the server.', true); }
+      };
+      const st = el('select', {}, ['Active', 'Paused', 'Pending'].map(s => el('option', {value: s, text: s}))); st.value = r.status;
+      st.onchange = () => save({status: st.value}, r.name + ' is ' + st.value);
+      const tick = (k, label) => el('button', {class: 'tick' + (r[k] ? ' on' : ''), text: label, onclick: () => save({[k]: r[k] ? '' : 'Yes'}, label + (r[k] ? ' cleared' : ' verified'))});
+      return el('div', {class: 'r'},
+        el('div', {}, el('div', {class: 't', text: r.rep_id + ' · ' + r.name + (r.company ? ' · ' + r.company : '')}),
+          el('div', {class: 's', text: [r.email, r.phone].filter(Boolean).join(' · ') + '\n' + r.deals + ' deal' + (r.deals === 1 ? '' : 's') +
+            (r.parent_name ? ' · brought on by ' + r.parent_name : '') + (r.says_referred_by ? ' · says referred by ' + r.says_referred_by : '') +
+            (r.agreement ? ' · agreement ' + day(r.agreement) : ' · agreement not accepted')})),
+        el('div', {class: 'ticks'}, tick('w9', 'W-9'), tick('id', 'ID'), tick('bank', 'Bank')),
+        el('div', {class: 'acts'}, st));
+    })));
+  }
+
+  /* ---------- start ---------- */
+  function start() {
+    $('#gate').hidden = true; $('#app').hidden = false; route(); load();
+    clearInterval(start.t); start.t = setInterval(() => { if (!document.hidden && !document.querySelector('.item.open')) load(true); }, 120000);
+  }
+  if (key) start(); else showGate('');
+})();
+</script>
+</body>
+</html>

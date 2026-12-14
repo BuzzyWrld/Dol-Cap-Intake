@@ -64,6 +64,14 @@ A deal earns nothing when: Attribution is Self-referral or Existing Account, Hol
 
 Backend lives in `apps-script/Code.gs` (same web app URL). Rows are written by header name, so CRM columns can be moved; new columns and tabs are added automatically, nothing is cleared.
 
+## Master portal (DOL team)
+
+`/admin` is the desk for DOL only: every deal across every partner, status and next-step edits that update the partner's portal, the claims queue, payouts (mark paid with a transfer ref), and the partner roster (pause, W-9 / ID / bank checks).
+
+- Sign-in is an emailed 6-digit code, only for addresses in the Sheet's Settings tab, `admin_emails`. Add or remove inboxes there; nothing about who can sign in lives in this public repo. Removing an address ends its session on the next request.
+- Sessions last 14 days. Every change is written to the `Admin log` tab with who made it.
+- Emails go out from Settings `send_from` (default contact@dolcapsolutions.com) when that address is a verified "Send mail as" alias in the script owner's Gmail; otherwise from the owner's own address.
+
 ## Link previews and icons
 `og-image.jpg` (1200×630) is the preview card for texts, iMessage, WhatsApp, LinkedIn and Slack. Favicons: `favicon.ico`, `favicon-32.png`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`. Fonts and colors match dolcapsolutions.com (Playfair Display, DM Sans, gold `#e8c97a` on `#08080e`).
 
