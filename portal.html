@@ -201,6 +201,9 @@ details.terms ul{margin:12px 0 0 18px;display:flex;flex-direction:column;gap:6px
 .agree{margin-top:22px;padding:20px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);font-size:13.5px;color:var(--muted)}
 .agree ul{margin:10px 0 14px 18px;display:flex;flex-direction:column;gap:5px}
 .agree label{display:flex;gap:12px;align-items:flex-start;color:var(--text);margin-bottom:14px;cursor:pointer}
+.agree.earn .big{font-size:15px;color:var(--text);margin-top:10px}
+.agree.earn .big span{font-family:var(--serif);font-variant-numeric:lining-nums;font-size:30px;color:var(--gold2);margin-right:4px}
+.agree.earn li.on{color:var(--gold2);font-weight:600}
 .agree input{width:20px;height:20px;accent-color:var(--gold2);flex:none;margin-top:1px}
 
 /* ---------- gate ---------- */
@@ -537,7 +540,7 @@ details.terms summary{justify-content:center}
 
   if (!key) { showGate('gLocked'); return; }
 
-  let me = null, pipe = null, refs = null, wal = null, filter = 'all', wTab = 'all';
+  let me = null, T = {}, pipe = null, refs = null, wal = null, filter = 'all', wTab = 'all';
   const openDeals = new Set();
   const VIEWS = ['submit', 'deals', 'wallet', 'network', 'profile'];
 
@@ -550,7 +553,7 @@ details.terms summary{justify-content:center}
       else { $('#gLockedMsg').textContent = "Couldn't reach the desk. Check your connection."; $('#gRetry').hidden = false; }
       showGate('gLocked'); return;
     }
-    me = j.rep;
+    me = j.rep; T = j.terms || {};
     store.set('dol_rep', JSON.stringify(me));
     $('#av').textContent = (me.name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
     $('#gate').hidden = true; $('#app').hidden = false;
@@ -758,11 +761,20 @@ details.terms summary{justify-content:center}
     alert('profile', n < 4);
     $('#pChecks').innerHTML = docs.map(([k, t, sub, done]) => `<div class="chk ${done ? 'done' : ''}"><span class="c">${done ? '<svg class="i" style="width:16px;height:16px;stroke-width:2.4"><use href="#i-check"/></svg>' : ''}</span><div><b>${t}</b><span>${esc(sub)}</span></div>
       ${k !== 'agreement' && !done ? `<label class="btn line sm up"><svg class="i"><use href="#i-up"/></svg>Upload<input type="file" data-kind="${k}"></label>` : ''}</div>`).join('');
-    $('#pAgree').innerHTML = me.agreement_accepted ? '' : `<div class="agree"><b style="color:var(--text)">Independent Referral Partner Agreement</b>
+    const tiers = T.tiers || [10, 15, 20], names = ['Referral only', 'Qualified introduction', 'Full facilitation'];
+    const basis = T.fee_basis === 'all_gross' ? 'of the fees DOL earns on each client you refer' : 'of the consulting fees DOL collects from each client you refer';
+    const mine = me.tier >= 1 && me.tier <= 3 ? me.tier : 0;
+    const earn = `<div class="agree earn"><b style="color:var(--text)">What You Earn</b>
+      ${mine ? `<p class="big"><span>${esc(tiers[mine - 1])}%</span> ${esc(basis)}.</p><p class="sub2">Your tier: Tier ${mine}, ${esc(names[mine - 1])}.</p>`
+        : `<p class="big"><span>${esc(tiers[0])} to ${esc(tiers[2])}%</span> ${esc(basis)}.</p>`}
+      <ul>${tiers.map((t, i) => `<li${mine === i + 1 ? ' class="on"' : ''}>Tier ${i + 1}, ${names[i]}: ${esc(t)}%</li>`).join('')}
+        <li>${T.payout_per === 'deal' ? 'Every deal with a collected fee pays.' : 'One payout per client. Tiers do not stack.'}</li>
+        <li>Paid Net ${esc(T.net_days || 15)} after DOL collects. Never on loan size or funding.</li></ul></div>`;
+    $('#pAgree').innerHTML = earn + (me.agreement_accepted ? '' : `<div class="agree"><b style="color:var(--text)">Independent Referral Partner Agreement</b>
       <ul><li>You introduce clients. DOL provides consulting services.</li><li>You don't negotiate terms or present DOL as arranging financing.</li><li>Use the required disclaimer when you mention DOL.</li><li>24-month non-circumvention on clients you refer.</li></ul>
       <label><input type="checkbox" id="agreeBox"> I have signed the Independent Referral Partner Agreement and agree to its terms.</label>
       <button class="btn gold sm" id="agreeBtn" disabled>Accept</button>
-      <p class="sub2">Need a copy? Email contact@dolcapsolutions.com.</p></div>`;
+      <p class="sub2">Need a copy? Email contact@dolcapsolutions.com.</p></div>`);
     const box = $('#agreeBox'); if (box) { box.onchange = () => { $('#agreeBtn').disabled = !box.checked; }; $('#agreeBtn').onclick = acceptAgreement; }
   }
   async function acceptAgreement() {

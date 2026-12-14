@@ -67,7 +67,7 @@ const COLUMNS = [
 ];
 const REP_COLUMNS = ['Rep ID', 'Name', 'Company', 'Email', 'Phone', 'Ref code', 'Parent rep ID', 'Status', 'Key hash', 'Key issued', 'Created', 'Notes',
   'Agreement accepted', 'Agreement version', 'W-9 verified', 'ID verified', 'Bank verified', 'Docs folder',
-  'Says referred by', 'Says forwarded to'];
+  'Says referred by', 'Says forwarded to', 'Tier'];
 const REP_STATUSES = ['Pending', 'Active', 'Paused'];
 // What a rep sees for each internal status. Lenders and internal notes are never sent to reps.
 // Wording follows the Referral Partner Agreement: no lender, funding or placement language toward partners.
@@ -222,7 +222,8 @@ function publicRep_(r) {
   return {rep_id: r['Rep ID'], name: r['Name'], company: r['Company'], email: r['Email'], phone: r['Phone'], ref_code: r['Ref code'],
     agreement_accepted: iso_(r['Agreement accepted']), agreement_version: r['Agreement version'] || '',
     w9: yes_(r['W-9 verified']), id: yes_(r['ID verified']), bank: yes_(r['Bank verified']), payout_ready: repReady_(r),
-    says_referred_by: r['Says referred by'] || '', says_forwarded_to: r['Says forwarded to'] || ''};
+    says_referred_by: r['Says referred by'] || '', says_forwarded_to: r['Says forwarded to'] || '',
+    tier: parseInt(String(r['Tier'] || '').replace(/\D/g, ''), 10) || 0};
 }
 
 /* ---------- web app ---------- */
@@ -929,7 +930,7 @@ function recalcPayouts_() {
       const k = partnerKey + '|' + (norm_(d['Borrower']) || d['Deal ID']);
       if (seen[k]) reason = 'One payout per client (Schedule A): paid on ' + seen[k]; else seen[k] = d['Deal ID'];
     }
-    const tier = Math.min(3, Math.max(1, parseInt(String(d['Tier']).replace(/\D/g, ''), 10) || S.default_tier || 1));
+    const tier = Math.min(3, Math.max(1, parseInt(String(d['Tier']).replace(/\D/g, ''), 10) || (rep ? parseInt(String(rep['Tier'] || '').replace(/\D/g, ''), 10) : 0) || S.default_tier || 1));
     const feeDate = new Date(d['Fee collected date']), payable = new Date(feeDate.getTime() + S.net_days * 864e5);
     const refund = d['Client refund date'] ? new Date(d['Client refund date']) : null;
     const refunded = refund && !isNaN(refund) && refund - feeDate <= S.clawback_days * 864e5;
@@ -1179,7 +1180,7 @@ function adminOverview_(who) {
   const repOut = reps.map(r => ({rep_id: r['Rep ID'], name: r['Name'] || '', company: r['Company'] || '', email: r['Email'] || '', phone: r['Phone'] || '',
     status: r['Status'] || '', parent: r['Parent rep ID'] || '', parent_name: names[r['Parent rep ID']] || '', created: iso_(r['Created']),
     agreement: iso_(r['Agreement accepted']), w9: yes_(r['W-9 verified']), id: yes_(r['ID verified']), bank: yes_(r['Bank verified']), ready: repReady_(r),
-    says_referred_by: r['Says referred by'] || '', says_forwarded_to: r['Says forwarded to'] || '', notes: r['Notes'] || '',
+    says_referred_by: r['Says referred by'] || '', says_forwarded_to: r['Says forwarded to'] || '', notes: r['Notes'] || '', tier: String(r['Tier'] || ''),
     deals: deals.filter(d => d.rep_id === r['Rep ID']).length}));
   const claims = records_(claimsSheet_()).map(c => ({id: c['Claim ID'], time: iso_(c['Time']), rep_id: c['Rep ID'], partner: c['Partner'], type: c['Type'],
     deal_id: c['Deal ID'], detail: c['Detail'] || '', evidence: c['Evidence'] || '', status: c['Status'] || '', note: c['DOL note'] || '', applied: iso_(c['Applied'])}))
@@ -1257,9 +1258,10 @@ function adminRep_(who, p) {
     upd['Parent rep ID'] = pid;
   }
   if ('notes' in f) upd['Notes'] = String(f.notes || '').slice(0, 1000);
+  if ('tier' in f) { const t = String(f.tier || '').trim(); if (t && !/^[123]$/.test(t)) return {ok: false, error: 'bad_tier'}; upd['Tier'] = t; }
   if (!Object.keys(upd).length) return {ok: true, unchanged: true};
   setCells_(rs, rep._row, upd);
-  if ('W-9 verified' in upd || 'ID verified' in upd || 'Bank verified' in upd || 'Parent rep ID' in upd) { try { recalcPayouts_(); } catch (err) { console.error(err); } }
+  if ('W-9 verified' in upd || 'ID verified' in upd || 'Bank verified' in upd || 'Parent rep ID' in upd || 'Tier' in upd) { try { recalcPayouts_(); } catch (err) { console.error(err); } }
   adminLog_(who, 'Partner edit', rep['Rep ID'], Object.keys(upd).map(k => k + ': ' + upd[k]).join('\n'));
   return {ok: true};
 }

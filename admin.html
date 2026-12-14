@@ -526,6 +526,8 @@ h2{font-family:var(--serif);font-weight:500;font-size:23px;letter-spacing:-.015e
       };
       const st = el('select', {}, ['Active', 'Paused', 'Pending'].map(s => el('option', {value: s, text: s}))); st.value = r.status;
       st.onchange = () => save({status: st.value}, r.name + ' is ' + st.value);
+      const tr = el('select', {'aria-label': 'Tier'}, [['', 'Default tier'], ['1', 'Tier 1'], ['2', 'Tier 2'], ['3', 'Tier 3']].map(o => el('option', {value: o[0], text: o[1]}))); tr.value = r.tier || '';
+      tr.onchange = () => save({tier: tr.value}, r.name + ' set to ' + (tr.value ? 'Tier ' + tr.value : 'default tier'));
       const tick = (k, label) => el('button', {class: 'tick' + (r[k] ? ' on' : ''), text: label, onclick: () => save({[k]: r[k] ? '' : 'Yes'}, label + (r[k] ? ' cleared' : ' verified'))});
       return el('div', {class: 'r'},
         el('div', {}, el('div', {class: 't', text: r.rep_id + ' · ' + r.name + (r.company ? ' · ' + r.company : '')}),
@@ -533,7 +535,7 @@ h2{font-family:var(--serif);font-weight:500;font-size:23px;letter-spacing:-.015e
             (r.parent_name ? ' · brought on by ' + r.parent_name : '') + (r.says_referred_by ? ' · says referred by ' + r.says_referred_by : '') +
             (r.agreement ? ' · agreement ' + day(r.agreement) : ' · agreement not accepted')})),
         el('div', {class: 'ticks'}, tick('w9', 'W-9'), tick('id', 'ID'), tick('bank', 'Bank')),
-        el('div', {class: 'acts'}, st));
+        el('div', {class: 'acts'}, tr, st));
     })));
   }
 
