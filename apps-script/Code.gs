@@ -65,7 +65,9 @@ const COLUMNS = [
   // Attribution for deals sent before the portal: Verified (portal, email match or approved claim), Claim pending, Disputed, or blank.
   ['Attribution status', 'attr_status', 150], ['Attribution note', 'attr_note', 220],
   // DOL-set rate for this deal (overrides the partner's rate and the default). Set from the master portal.
-  ['Rate %', 'rate_pct', 70]
+  ['Rate %', 'rate_pct', 70],
+  // Set when the partner withdraws a deal in the portal. The row is never deleted (audit trail and the 24-month lock).
+  ['Withdraw reason', 'withdraw_reason', 200]
 ];
 const REP_COLUMNS = ['Rep ID', 'Name', 'Company', 'Email', 'Phone', 'Ref code', 'Parent rep ID', 'Status', 'Key hash', 'Key issued', 'Created', 'Notes',
   'Agreement accepted', 'Agreement version', 'W-9 verified', 'ID verified', 'Bank verified', 'Docs folder',
@@ -74,9 +76,9 @@ const REP_STATUSES = ['Pending', 'Active', 'Paused'];
 // What a rep sees for each internal status. Lenders and internal notes are never sent to reps.
 // Wording follows the Referral Partner Agreement: no lender, funding or placement language toward partners.
 const REP_STATUS = {'New': 'Received', 'Reviewing': 'In review', 'On hold': 'In review', 'Need docs': 'Action needed', 'Need info': 'Action needed',
-  'Out to lenders': 'In process', 'Term sheet': 'Terms issued', 'Closing': 'Closing', 'Closed': 'Completed', 'Dead': 'Declined'};
+  'Out to lenders': 'In process', 'Term sheet': 'Terms issued', 'Closing': 'Closing', 'Closed': 'Completed', 'Dead': 'Declined', 'Withdrawn': 'Withdrawn'};
 const REP_STEPS = ['Received', 'In review', 'In process', 'Terms issued', 'Closing', 'Completed'];
-const STATUSES = ['New', 'Reviewing', 'On hold', 'Need docs', 'Need info', 'Out to lenders', 'Term sheet', 'Closing', 'Closed', 'Dead'];
+const STATUSES = ['New', 'Reviewing', 'On hold', 'Need docs', 'Need info', 'Out to lenders', 'Term sheet', 'Closing', 'Closed', 'Dead', 'Withdrawn'];
 const MONEY = ['loan_amount', 'value', 'rehab_budget', 'arv', 'existing_debt', 'borrower_equity', 'monthly_rent', 'noi', 'annual_revenue', 'fee_client', 'fee_lender'];
 const PCT = ['ltv', 'ltc', 'arv_ltv'];
 const LABELS = {
@@ -148,7 +150,7 @@ function setupFreshSheet() {
 
   const status = sh.getRange(2, col('status'), rows);
   status.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(false).build());
-  const colors = {'New': '#FFF4CC', 'Reviewing': '#E3ECFF', 'On hold': '#F3D6F0', 'Need docs': '#FFE3D6', 'Need info': '#FFE3D6', 'Out to lenders': '#E6DDFB', 'Term sheet': '#D9F2E4', 'Closing': '#C8EBD5', 'Closed': '#B5E1C5', 'Dead': '#E5E5E5'};
+  const colors = {'New': '#FFF4CC', 'Reviewing': '#E3ECFF', 'On hold': '#F3D6F0', 'Need docs': '#FFE3D6', 'Need info': '#FFE3D6', 'Out to lenders': '#E6DDFB', 'Term sheet': '#D9F2E4', 'Closing': '#C8EBD5', 'Closed': '#B5E1C5', 'Dead': '#E5E5E5', 'Withdrawn': '#EDE7DA'};
   const rules = Object.entries(colors).map(([s, bg]) => SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(s).setBackground(bg).setRanges([status]).build());
   const deadline = sh.getRange(2, col('close_date'), rows);
   rules.push(SpreadsheetApp.newConditionalFormatRule()
@@ -265,6 +267,9 @@ function doPost(e) {
     if (a === 'claimables') return json_(claimables_(rep));
     if (a === 'claim') return json_(claim_(rep, p));
     if (a === 'connections') return json_(connections_(rep, p));
+    if (a === 'messages') return json_(messages_(rep));
+    if (a === 'send_message') return json_(sendMessage_(rep, p));
+    if (a === 'withdraw') return json_(withdraw_(rep, p));
     return json_({ok: false, error: 'unknown_action'});
   } catch (err) {
     console.error(err);
@@ -300,7 +305,7 @@ function submit_(p) {
     if (ref) { d.referred_by = ref['Rep ID']; d.submitted_via = 'Referral link'; }
   }
   if (!d.iso_email) return {ok: false, error: 'missing required fields'};
-  ['dup_of', 'attr_status', 'attr_note', 'attribution', 'hold_reason', 'needs', 'docs_folder', 'tier', 'rate_pct', 'bp_verified', 'docs_complete', 'fee_client', 'fee_lender', 'fee_date', 'refund_date'].forEach(k => { delete d[k]; });
+  ['dup_of', 'attr_status', 'attr_note', 'attribution', 'hold_reason', 'needs', 'docs_folder', 'tier', 'rate_pct', 'withdraw_reason', 'bp_verified', 'docs_complete', 'fee_client', 'fee_lender', 'fee_date', 'refund_date'].forEach(k => { delete d[k]; });
   const sh = sheet_();
   const hdrs = ensureHeaders_(sh);
   d.attribution = attribution_(d, existing);
@@ -763,7 +768,7 @@ function repReady_(r) { return !!r['Agreement accepted'] && yes_(r['W-9 verified
 function needsList_(v) { return String(v || '').split(/\n|;|•/).map(x => x.trim()).filter(Boolean); }
 function repStatus_(r) {
   const base = REP_STATUS[r['Status']] || 'Received';
-  return needsList_(r['Needs']).length && base !== 'Completed' && base !== 'Declined' ? 'Action needed' : base;
+  return needsList_(r['Needs']).length && !/^(Completed|Declined|Withdrawn)$/.test(base) ? 'Action needed' : base;
 }
 /** What the partner may see about attribution. Never names the other partner. */
 function partnerFlag_(r) {
@@ -1160,6 +1165,8 @@ function admin_(who, a, p) {
   if (a === 'admin_claim') return adminClaim_(who, p);
   if (a === 'admin_rep') return adminRep_(who, p);
   if (a === 'admin_payout') return adminPayout_(who, p);
+  if (a === 'admin_reply') return adminReply_(who, p);
+  if (a === 'admin_mark_read') return adminMarkRead_(who, p);
   if (a === 'admin_signout') { PropertiesService.getScriptProperties().deleteProperty('adm_' + hash_(p.key)); return {ok: true}; }
   return {ok: false, error: 'unknown_action'};
 }
@@ -1170,7 +1177,7 @@ function adminOverview_(who) {
   const now = Date.now();
   const deals = records_(sh).filter(r => r['Deal ID']).map(r => {
     const upd = new Date(r['Status updated'] || r['Received']);
-    const open = !/^(Closed|Dead)$/.test(String(r['Status']));
+    const open = !/^(Closed|Dead|Withdrawn)$/.test(String(r['Status']));
     return {id: r['Deal ID'], received: iso_(r['Received']), status: String(r['Status'] || 'New'), partner_status: repStatus_(r),
       status_updated: iso_(r['Status updated'] || r['Received']), stale: open && !isNaN(upd) && now - upd > 5 * 864e5,
       next_step: r['Next step'] || '', needs: String(r['Needs'] || ''), rep_update: r['Rep update'] || '', lender: r['Lender'] || '',
@@ -1179,7 +1186,7 @@ function adminOverview_(who) {
       iso: r['ISO'] || '', iso_company: r['ISO company'] || '', iso_email: r['ISO email'] || '', iso_phone: r['ISO phone'] || '',
       rep_id: r['Rep ID'] || '', rep_name: names[r['Rep ID']] || '', submitted_via: r['Submitted via'] || '', source: r['Source'] || '',
       attribution: r['Attribution'] || '', attr_status: r['Attribution status'] || '', attr_note: r['Attribution note'] || '',
-      hold_reason: r['Hold reason'] || '', dup_of: r['Possible duplicate'] || '', tier: r['Tier'] || '', rate_pct: num_(r['Rate %']) || '',
+      hold_reason: r['Hold reason'] || '', withdraw_reason: r['Withdraw reason'] || '', dup_of: r['Possible duplicate'] || '', tier: r['Tier'] || '', rate_pct: num_(r['Rate %']) || '',
       bp_verified: yes_(r['Business purpose']), docs_complete: yes_(r['Docs complete']),
       fee_client: num_(r['Fee collected (client)']), fee_lender: num_(r['Fee from lender']),
       fee_date: iso_(r['Fee collected date']), refund_date: iso_(r['Client refund date']),
@@ -1197,13 +1204,17 @@ function adminOverview_(who) {
   const payouts = recalcPayouts_().map(o => ({id: o['Payout ID'], rep_id: o['Rep ID'], partner: o['Partner'], type: o['Type'], deal_id: o['Deal ID'],
     client: o['Client'], amount: num_(o['Amount']) || 0, status: o['Status'], reason: o['Reason'], payable: iso_(o['Payable date']),
     paid: iso_(o['Paid date']), paid_ref: o['Paid ref'] || '', requested: /^Payout requested/.test(String(o['Admin note'] || ''))}));
-  const open = deals.filter(d => !/^(Closed|Dead)$/.test(d.status));
+  const msgs = records_(messagesSheet_()).filter(m => m['Msg ID']).slice(-1500).map(m => ({id: m['Msg ID'], t: iso_(m['Time']), rep_id: m['Rep ID'] || '',
+    partner: m['Partner'] || names[m['Rep ID']] || '', deal_id: m['Deal ID'] || '', from: m['From'] === 'DOL' ? 'DOL' : 'Partner',
+    author: m['From'] === 'DOL' ? String(m['Author'] || '') : '', text: String(m['Text'] || ''), read: m['From'] === 'DOL' || yes_(m['Read by DOL'])}));
+  const open = deals.filter(d => !/^(Closed|Dead|Withdrawn)$/.test(d.status));
   const sum = list => list.reduce((s, d) => s + (d.amount || 0), 0);
-  return {ok: true, me: who, statuses: STATUSES, partner_statuses: REP_STATUS, deals: deals, reps: repOut, claims: claims, payouts: payouts,
+  return {ok: true, me: who, statuses: STATUSES, partner_statuses: REP_STATUS, deals: deals, reps: repOut, claims: claims, payouts: payouts, messages: msgs,
     flat_pct: settings_().flat_pct, totals: {open: open.length, open_volume: sum(open), stale: open.filter(d => d.stale).length, needs: open.filter(d => d.needs.trim()).length,
-      holds: open.filter(d => d.hold_reason).length, dups: deals.filter(d => d.dup_of && !/^Dead$/.test(d.status)).length,
+      holds: open.filter(d => d.hold_reason).length, dups: deals.filter(d => d.dup_of && !/^(Dead|Withdrawn)$/.test(d.status)).length,
       claims: claims.filter(c => c.status === 'Pending').length, payable: payouts.filter(x => x.status === 'Payable').reduce((s, x) => s + x.amount, 0),
-      pending_reps: repOut.filter(r => r.status === 'Pending').length}};
+      pending_reps: repOut.filter(r => r.status === 'Pending').length, unread: msgs.filter(m => !m.read).length,
+      withdrawn: deals.filter(d => d.status === 'Withdrawn').length}};
 }
 
 function adminUpdateDeal_(who, p) {
@@ -1230,6 +1241,7 @@ function adminUpdateDeal_(who, p) {
   const beforePartner = repStatus_(row);
   if (upd['Status'] !== undefined || upd['Needs'] !== undefined || upd['Rep update'] !== undefined) upd['Status updated'] = new Date();
   if (upd['Rep ID'] && upd['Attribution status'] === undefined) upd['Attribution status'] = 'Verified (DOL assigned)';
+  if (upd['Status'] === 'Withdrawn') statusRule_(sh);
   setCells_(sh, row._row, upd);
   const after = records_(sh).filter(r => r._row === row._row)[0], nowPartner = repStatus_(after);
   if (nowPartner !== beforePartner) { logEvent_(after['Deal ID'], nowPartner, ''); notifyPartner_(after, nowPartner); }
@@ -1287,4 +1299,125 @@ function adminPayout_(who, p) {
   recalcPayouts_();
   adminLog_(who, 'Marked paid', line['Payout ID'], '$' + (num_(line['Amount']) || 0).toFixed(2) + ' to ' + line['Partner'] + ', ref ' + ref);
   return {ok: true};
+}
+
+
+/* =====================================================================
+ * Messages: partners write to DOL from the portal (general or about one deal).
+ * Buzzy and Mani read and reply in the master portal. Everything is a row in the
+ * Messages tab, so nothing lives outside the CRM.
+ * ===================================================================== */
+
+const MESSAGES_SHEET = 'Messages';
+const MESSAGE_COLUMNS = ['Time', 'Msg ID', 'Rep ID', 'Partner', 'Deal ID', 'From', 'Author', 'Text', 'Read by DOL'];
+const MSG_MAX = 2000;
+function messagesSheet_() { return tab_(MESSAGES_SHEET, MESSAGE_COLUMNS); }
+function cleanText_(v) { return String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, MSG_MAX); }
+function ownDeal_(rep, dealId) {
+  const id = String(dealId || '').trim().toUpperCase();
+  if (!id) return null;
+  return records_(sheet_()).filter(r => String(r['Deal ID']).toUpperCase() === id && r['Rep ID'] === rep['Rep ID'])[0] || null;
+}
+function newMsgId_() { return 'M' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(); }
+function publicMsg_(m) {
+  return {id: m['Msg ID'], t: iso_(m['Time']), deal_id: m['Deal ID'] || '', from: m['From'] === 'DOL' ? 'DOL' : 'Partner', text: String(m['Text'] || '')};
+}
+
+/** The partner's own messages only, oldest first. DOL authors are shown as "DOL". */
+function messages_(rep) {
+  const list = records_(messagesSheet_()).filter(m => m['Msg ID'] && m['Rep ID'] === rep['Rep ID']).slice(-400).map(publicMsg_);
+  return {ok: true, messages: list};
+}
+
+function sendMessage_(rep, p) {
+  const text = cleanText_(p.text);
+  if (!text) return {ok: false, error: 'empty'};
+  let dealId = '';
+  if (p.deal_id) { const d = ownDeal_(rep, p.deal_id); if (!d) return {ok: false, error: 'not_found'}; dealId = d['Deal ID']; }
+  const cache = CacheService.getScriptCache(), k = 'msgn_' + rep['Rep ID'], n = Number(cache.get(k) || 0);
+  if (n >= 30) return {ok: false, error: 'slow_down'}; // 30 messages an hour per partner
+  cache.put(k, String(n + 1), 3600);
+  const row = [new Date(), newMsgId_(), rep['Rep ID'], rep['Name'] || '', dealId, 'Partner', rep['Email'] || '', text, ''];
+  messagesSheet_().appendRow(safeRow_(row));
+  // One alert per partner every 5 minutes, so a burst of messages is one email.
+  if (onceFor_('msga_' + rep['Rep ID'], 300) && budget_('msg', 40)) {
+    try {
+      mail_({to: notifyTo_(), replyTo: rep['Email'] || undefined,
+        subject: 'Message from ' + (rep['Name'] || rep['Rep ID']) + (dealId ? ' about ' + dealId : ''),
+        body: (rep['Name'] || '') + (rep['Company'] ? ' (' + rep['Company'] + ')' : '') + (dealId ? ' about ' + dealId : '') + ':\n\n' + text +
+          '\n\nReply in the master portal: https://intake.dolcapsolutions.com/admin#inbox'});
+    } catch (err) { console.error(err); }
+  }
+  return {ok: true, message: publicMsg_({'Msg ID': row[1], 'Time': row[0], 'Deal ID': dealId, 'From': 'Partner', 'Text': text})};
+}
+
+const WITHDRAW_REASONS = ['Borrower went elsewhere', 'Borrower backed out', 'Deal fell through', 'Sent by mistake', 'Duplicate', 'Other'];
+/** Partner pulls their own deal. The row stays in the CRM as Withdrawn; DOL is told. */
+function withdraw_(rep, p) {
+  const d = ownDeal_(rep, p.deal_id);
+  if (!d) return {ok: false, error: 'not_found'};
+  if (/^(Closed|Dead|Withdrawn)$/.test(String(d['Status']))) return {ok: false, error: 'closed'};
+  let reason = String(p.reason || '').trim();
+  if (WITHDRAW_REASONS.indexOf(reason) < 0) reason = 'Other';
+  const note = cleanText_(p.note).slice(0, 300);
+  const full = reason + (note ? ': ' + note : '');
+  const sh = sheet_(); ensureHeaders_(sh); statusRule_(sh);
+  setCells_(sh, d._row, {'Status': 'Withdrawn', 'Withdraw reason': full, 'Status updated': new Date()});
+  logEvent_(d['Deal ID'], 'Withdrawn', 'Withdrawn by partner: ' + full);
+  try { recalcPayouts_(); } catch (err) { console.error(err); }
+  if (budget_('msg', 40)) {
+    try {
+      mail_({to: notifyTo_(), replyTo: rep['Email'] || undefined, subject: 'Withdrawn: ' + d['Deal ID'] + ' by ' + (rep['Name'] || rep['Rep ID']),
+        body: (rep['Name'] || '') + ' withdrew ' + d['Deal ID'] + ' (' + (d['Product'] || 'deal') + (d['City'] ? ', ' + d['City'] : '') + ').\nWas: ' + (d['Status'] || 'New') +
+          '\nReason: ' + full + '\n\nThe row stays in the CRM as Withdrawn. To reopen it, change the status in the master portal.\nhttps://intake.dolcapsolutions.com/admin'});
+    } catch (err) { console.error(err); }
+  }
+  return {ok: true, deal_id: d['Deal ID'], status: 'Withdrawn'};
+}
+/** Older sheets have a Status dropdown without "Withdrawn": add it so the cell is not flagged invalid. */
+function statusRule_(sh) {
+  try {
+    const c = headers_(sh).indexOf('Status') + 1;
+    if (!c || sh.getMaxRows() < 2) return;
+    const rule = sh.getRange(2, c).getDataValidation();
+    if (!rule || rule.getCriteriaType() !== SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) return;
+    const list = rule.getCriteriaValues()[0] || [];
+    if (list.indexOf('Withdrawn') >= 0) return;
+    sh.getRange(2, c, sh.getMaxRows() - 1).setDataValidation(rule.copy().requireValueInList(list.concat(['Withdrawn']), true).build());
+  } catch (err) { console.error(err); }
+}
+
+function adminReply_(who, p) {
+  const text = cleanText_(p.text);
+  if (!text) return {ok: false, error: 'empty'};
+  const rep = records_(repsSheet_()).filter(r => r['Rep ID'] === String(p.rep_id || ''))[0];
+  if (!rep) return {ok: false, error: 'not_found'};
+  let dealId = '';
+  if (p.deal_id) { const d = ownDeal_(rep, p.deal_id); if (!d) return {ok: false, error: 'bad_deal'}; dealId = d['Deal ID']; }
+  const ms = messagesSheet_();
+  ms.appendRow(safeRow_([new Date(), newMsgId_(), rep['Rep ID'], rep['Name'] || '', dealId, 'DOL', who, text, 'Yes']));
+  markRead_(ms, rep['Rep ID'], dealId);
+  if (yes_(settings_().notify_partners) && rep['Email'] && budget_('reply', 60)) {
+    try {
+      mail_({to: rep['Email'], replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions',
+        subject: 'New message from DOL' + (dealId ? ' about ' + dealId : ''),
+        body: 'Hi ' + String(rep['Name'] || '').split(' ')[0] + ',\n\n' + text + '\n\nReply in your portal: ' + PORTAL_URL + '#messages\n\nDOL Capital Solutions'});
+    } catch (err) { console.error(err); }
+  }
+  adminLog_(who, 'Message', rep['Rep ID'] + (dealId ? ' ' + dealId : ''), text);
+  return {ok: true};
+}
+function markRead_(ms, repId, dealId) {
+  const h = headers_(ms), c = h.indexOf('Read by DOL') + 1;
+  if (!c) return 0;
+  let n = 0;
+  records_(ms).forEach(m => {
+    if (m['Rep ID'] === repId && String(m['Deal ID'] || '').toUpperCase() === String(dealId || '').toUpperCase() && m['From'] !== 'DOL' && !yes_(m['Read by DOL'])) { ms.getRange(m._row, c).setValue('Yes'); n++; }
+  });
+  return n;
+}
+function adminMarkRead_(who, p) {
+  const repId = String(p.rep_id || '');
+  if (!repId) return {ok: false, error: 'not_found'};
+  return {ok: true, marked: markRead_(messagesSheet_(), repId, String(p.deal_id || '').trim().toUpperCase())};
 }

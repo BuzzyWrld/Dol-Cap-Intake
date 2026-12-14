@@ -184,6 +184,35 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   .search{width:100%}
   .lbl-d{display:none}
 }
+/* inbox */
+.inbox{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
+.threads{display:flex;flex-direction:column;gap:8px}
+.th{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);width:100%}
+.th.on{border-color:var(--gold);background:var(--bg2)}
+.th .t{font-weight:600;font-size:14px}.th .s{font-size:12.5px;color:var(--muted);grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th .d{font-size:11.5px;color:var(--dim)}
+.th.unread .t::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-right:7px;vertical-align:middle}
+.conv{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;min-height:420px;max-height:calc(100vh - 200px)}
+.conv header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.conv header b{font-size:15px}.conv header .s{font-size:12.5px;color:var(--muted)}
+.conv header .od{margin-left:auto}
+.conv header .back{display:none}
+.feed{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.bub{max-width:80%;padding:10px 13px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.bub small{display:block;font-size:11px;color:var(--dim);margin-top:4px}
+.bub.p{align-self:flex-start;background:var(--raise);border-bottom-left-radius:4px}
+.bub.d{align-self:flex-end;background:rgba(232,201,122,.1);border:1px solid rgba(232,201,122,.2);border-bottom-right-radius:4px}
+.reply{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);align-items:flex-end}
+.reply textarea{flex:1;min-height:46px;max-height:140px;resize:vertical;background:var(--raise);border:1px solid var(--line2);border-radius:10px;padding:11px 12px;font-size:14px}
+.reply .btn{height:46px}
+.pill.wd{color:var(--dim);background:var(--raise)}
+@media (max-width:900px){
+  .inbox{grid-template-columns:minmax(0,1fr)}
+  .inbox.reading .threads{display:none}
+  .inbox:not(.reading) .conv{display:none}
+  .conv{max-height:none;min-height:60vh}
+  .conv header .back{display:inline-flex}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -194,6 +223,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   <symbol id="i-claim" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></symbol>
   <symbol id="i-pay" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/></symbol>
   <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16 14.2c2.9.2 5 2.6 5 5.8"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16H10l-4.5 4v-4.2A2.5 2.5 0 0 1 4.5 13.5z"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/></symbol>
@@ -220,6 +250,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
     <nav class="tabs" id="tabs">
       <button data-v="today"><svg class="i"><use href="#i-home"/></svg>Today</button>
       <button data-v="deals"><svg class="i"><use href="#i-deals"/></svg>Deals</button>
+      <button data-v="inbox"><svg class="i"><use href="#i-chat"/></svg>Inbox <span class="n" data-n="inbox" hidden></span></button>
       <button data-v="claims"><svg class="i"><use href="#i-claim"/></svg>Claims <span class="n" data-n="claims" hidden></span></button>
       <button data-v="payouts"><svg class="i"><use href="#i-pay"/></svg>Payouts <span class="n" data-n="payouts" hidden></span></button>
       <button data-v="partners"><svg class="i"><use href="#i-team"/></svg>Partners <span class="n" data-n="partners" hidden></span></button>
@@ -232,7 +263,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   <nav class="tbar" id="tbar">
     <button data-v="today"><svg class="i"><use href="#i-home"/></svg>Today</button>
     <button data-v="deals"><svg class="i"><use href="#i-deals"/></svg>Deals</button>
-    <button data-v="claims"><svg class="i"><use href="#i-claim"/></svg>Claims<span class="n" data-n="claims" hidden></span></button>
+    <button data-v="inbox"><svg class="i"><use href="#i-chat"/></svg>Inbox<span class="n" data-n="inbox" hidden></span></button>
     <button data-v="payouts"><svg class="i"><use href="#i-pay"/></svg>Pay<span class="n" data-n="payouts" hidden></span></button>
     <button data-v="partners"><svg class="i"><use href="#i-team"/></svg>Partners<span class="n" data-n="partners" hidden></span></button>
   </nav>
@@ -245,7 +276,8 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   const ENDPOINT = 'https://script.google.com/macros/s/AKfycbzJNh-3RLbzQEVmlVg15etLDqdBzdFNt2Py1hKWqd_SwmpZIS3tNZGjM-UpbXbbYOrY/exec';
   const KEY = 'dol_admin_key';
   const $ = s => document.querySelector(s);
-  let key = localStorage.getItem(KEY) || '', data = null, view = 'today', dealFilter = 'open', q = '', openId = '';
+  let key = localStorage.getItem(KEY) || '', data = null, view = 'today', dealFilter = 'open', q = '', openId = '', thread = '';
+  const OPEN = s => !/^(Closed|Dead|Withdrawn)$/.test(s);
 
   async function api(body) {
     if (window.DOL_ADMIN_API) return window.DOL_ADMIN_API(body); // preview only
@@ -277,7 +309,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   const ago = s => { const d = new Date(s); if (isNaN(d)) return ''; const n = Math.floor((Date.now() - d) / 864e5); return n <= 0 ? 'today' : n === 1 ? '1 day ago' : n + ' days ago'; };
   const ymd = s => { const d = new Date(s); return isNaN(d) ? '' : d.toISOString().slice(0, 10); };
   function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => t.className = 'toast', 2600); }
-  const pillClass = s => /^(Need docs|Need info|On hold)$/.test(s) ? 'act' : /^(Out to lenders|Term sheet|Closing)$/.test(s) ? 'go' : s === 'Closed' ? 'done' : '';
+  const pillClass = s => /^(Need docs|Need info|On hold)$/.test(s) ? 'act' : /^(Out to lenders|Term sheet|Closing)$/.test(s) ? 'go' : s === 'Closed' ? 'done' : s === 'Withdrawn' ? 'wd' : '';
 
   /* ---------- sign in ---------- */
   let gStage = 'email';
@@ -323,13 +355,13 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   }
   function badges() {
     const t = data.totals, set = (k, n) => document.querySelectorAll('[data-n="' + k + '"]').forEach(b => { b.hidden = !n; b.textContent = n; });
-    set('claims', t.claims); set('payouts', data.payouts.filter(p => p.status === 'Payable').length); set('partners', t.pending_reps);
+    set('claims', t.claims); set('inbox', t.unread || 0); set('payouts', data.payouts.filter(p => p.status === 'Payable').length); set('partners', t.pending_reps);
   }
   function go(v) { location.hash = v; }
   window.addEventListener('hashchange', route);
   function route() {
     const h = location.hash.slice(1);
-    view = ['today', 'deals', 'claims', 'payouts', 'partners'].indexOf(h) >= 0 ? h : 'today';
+    view = ['today', 'deals', 'inbox', 'claims', 'payouts', 'partners'].indexOf(h) >= 0 ? h : 'today';
     document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === view));
     if (data) render();
     window.scrollTo(0, 0);
@@ -339,13 +371,13 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   function render() {
     const v = $('#view'); v.replaceChildren();
     const box = el('div', {class: 'view'});
-    ({today: vToday, deals: vDeals, claims: vClaims, payouts: vPayouts, partners: vPartners})[view](box);
+    ({today: vToday, deals: vDeals, inbox: vInbox, claims: vClaims, payouts: vPayouts, partners: vPartners})[view](box);
     v.append(box);
   }
 
   /* ---------- today ---------- */
   function vToday(box) {
-    const t = data.totals, open = data.deals.filter(d => !/^(Closed|Dead)$/.test(d.status));
+    const t = data.totals, open = data.deals.filter(d => OPEN(d.status));
     box.append(el('h1', {}, 'The ', el('em', {}, 'Desk.')), el('p', {class: 'lead', text: 'Every deal, every partner, one screen.'}));
     const fig = (label, val, cls, onclick) => el('div', {class: 'fig ' + (cls || ''), onclick}, el('small', {text: label}), el('b', {text: val}));
     box.append(el('div', {class: 'figs'},
@@ -356,13 +388,16 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
       fig('Payable', money2(t.payable), t.payable ? 'ok' : '', () => go('payouts'))));
     box.append(el('h2', {text: 'Needs You'}));
     const items = [];
+    threads().filter(x => x.unread).forEach(x => items.push(['chat', 'w', x.partner + (x.deal_id ? ' · ' + x.deal_id.slice(-4) : '') + ' wrote', x.last.text, () => openThread(x.k)]));
     data.claims.filter(c => c.status === 'Pending').forEach(c => items.push(['claim', 'w', c.partner + ' claims ' + (c.deal_id || c.type), c.evidence || c.detail, () => go('claims')]));
     data.payouts.filter(p => p.status === 'Payable').forEach(p => items.push(['pay', '', 'Pay ' + p.partner + ' ' + money2(p.amount), p.deal_id + (p.requested ? ' · requested' : ''), () => go('payouts')]));
     data.reps.filter(r => r.status === 'Pending').forEach(r => items.push(['team', '', r.name + ' is waiting', r.email + ' · not verified yet', () => go('partners')]));
     open.filter(d => d.stale).sort((a, b) => String(a.status_updated).localeCompare(String(b.status_updated)))
       .forEach(d => items.push(['clock', 'w', d.id.slice(-4) + ' · ' + (d.address || d.borrower || d.product) + ' is quiet', (d.next_step || 'No next step set') + ' · ' + ago(d.status_updated), () => openDeal(d.id)]));
     open.filter(d => !d.next_step && !d.stale).forEach(d => items.push(['alert', '', d.id.slice(-4) + ' has no next step', (d.address || d.borrower || d.product) + ' · ' + d.status, () => openDeal(d.id)]));
-    data.deals.filter(d => d.dup_of && d.status !== 'Dead').forEach(d => items.push(['deals', '', d.id.slice(-4) + ' looks like a duplicate', String(d.dup_of), () => openDeal(d.id)]));
+    data.deals.filter(d => d.status === 'Withdrawn' && (Date.now() - new Date(d.status_updated)) < 7 * 864e5)
+      .forEach(d => items.push(['alert', '', d.id.slice(-4) + ' withdrawn by ' + (d.rep_name || 'partner'), d.withdraw_reason || 'No reason given', () => openDeal(d.id)]));
+    data.deals.filter(d => d.dup_of && !/^(Dead|Withdrawn)$/.test(d.status)).forEach(d => items.push(['deals', '', d.id.slice(-4) + ' looks like a duplicate', String(d.dup_of), () => openDeal(d.id)]));
     if (!items.length) { box.append(el('div', {class: 'empty', text: 'Nothing waiting on you.'})); return; }
     box.append(el('div', {class: 'todo'}, items.slice(0, 40).map(([ic, w, t1, t2, fn]) =>
       el('div', {class: 'r', onclick: fn, role: 'button', tabindex: 0}, el('div', {class: 'ico ' + w}, icon(ic)), el('div', {}, el('div', {class: 't', text: t1}), el('div', {class: 's', text: t2})), el('span', {class: 's', text: '›'})))));
@@ -370,7 +405,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   function openDeal(id) { openId = id; dealFilter = 'all'; q = ''; go('deals'); setTimeout(() => { const n = document.getElementById('d-' + id); if (n) n.scrollIntoView({block: 'start', behavior: 'smooth'}); }, 60); }
 
   /* ---------- deals ---------- */
-  const FILTERS = [['open', 'Open'], ['stale', 'Quiet'], ['needs', 'Waiting on docs'], ['holds', 'Holds'], ['unassigned', 'No partner'], ['dups', 'Duplicates'], ['done', 'Closed / Dead'], ['all', 'All']];
+  const FILTERS = [['open', 'Open'], ['stale', 'Quiet'], ['needs', 'Waiting on docs'], ['holds', 'Holds'], ['unassigned', 'No partner'], ['dups', 'Duplicates'], ['withdrawn', 'Withdrawn'], ['done', 'Closed / Dead'], ['all', 'All']];
   function vDeals(box) {
     box.append(el('h1', {}, 'All ', el('em', {}, 'Deals.')), el('p', {class: 'lead', text: 'Change it here and the partner sees it.'}));
     const seg = el('div', {class: 'seg'}, FILTERS.map(([k, l]) => el('button', {class: dealFilter === k ? 'on' : '', onclick: () => { dealFilter = k; render(); }}, l)));
@@ -381,8 +416,8 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
     function draw() {
       const qq = q.trim().toLowerCase();
       const rows = data.deals.filter(d => {
-        const open = !/^(Closed|Dead)$/.test(d.status);
-        const ok = {open, stale: d.stale, needs: open && !!d.needs.trim(), holds: open && !!d.hold_reason, unassigned: !d.rep_id, dups: !!d.dup_of && d.status !== 'Dead', done: !open, all: true}[dealFilter];
+        const open = OPEN(d.status);
+        const ok = {open, stale: d.stale, needs: open && !!d.needs.trim(), holds: open && !!d.hold_reason, unassigned: !d.rep_id, dups: !!d.dup_of && open, withdrawn: d.status === 'Withdrawn', done: /^(Closed|Dead)$/.test(d.status), all: true}[dealFilter];
         return ok && (!qq || [d.id, d.address, d.city, d.state, d.borrower, d.iso, d.iso_company, d.iso_email, d.rep_name, d.product, d.lender].join(' ').toLowerCase().indexOf(qq) >= 0);
       });
       list.replaceChildren(...(rows.length ? rows.map(dealRow) : [el('div', {class: 'empty', text: 'No deals here.'})]));
@@ -394,6 +429,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
     const isOpen = openId === d.id;
     const tags = [];
     if (d.stale) tags.push(el('span', {class: 'tag w', text: 'Quiet ' + ago(d.status_updated)}));
+    if (d.status === 'Withdrawn') tags.push(el('span', {class: 'tag', text: 'Partner withdrew' + (d.withdraw_reason ? ': ' + d.withdraw_reason : '')}));
     if (d.hold_reason) tags.push(el('span', {class: 'tag w', text: 'Hold'}));
     if (d.needs.trim()) tags.push(el('span', {class: 'tag w', text: 'Waiting on docs'}));
     if (d.dup_of) tags.push(el('span', {class: 'tag', text: 'Duplicate?'}));
@@ -407,7 +443,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
       el('span', {class: 'amt', text: money(d.amount)}),
       el('span', {class: 'pill ' + pillClass(d.status), text: d.status}),
       tags.length ? el('div', {class: 'tags'}, tags) : null,
-      d.next_step ? el('div', {class: 'next', text: d.next_step}) : null);
+      d.next_step && OPEN(d.status) ? el('div', {class: 'next', text: d.next_step}) : null);
     const item = el('div', {class: 'item' + (isOpen ? ' open' : ''), id: 'd-' + d.id}, head);
     if (isOpen) item.append(dealBody(d));
     return item;
@@ -463,7 +499,10 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
 
     const kv = (pairs) => el('dl', {class: 'kv'}, pairs.filter(p => p[1]).map(p => [el('dt', {text: p[0]}), el('dd', {}, p[2] ? el('a', {href: p[1], target: '_blank', rel: 'noopener noreferrer', text: 'Open'}) : String(p[1]))]));
     const safeUrl = u => /^https:\/\//i.test(String(u || '')) ? u : '';
+    const msgN = (data.messages || []).filter(m => m.rep_id === d.rep_id && m.deal_id === d.id).length;
     const right = el('div', {},
+      d.rep_id ? el('button', {class: 'btn line sm', style: 'margin-top:14px', onclick: () => openThread(d.rep_id + '|' + d.id)}, icon('chat'), msgN ? 'Messages (' + msgN + ')' : 'Message partner') : null,
+      d.status === 'Withdrawn' ? el('div', {class: 'gate-msg', style: 'margin-top:12px', text: 'Partner withdrew this deal' + (d.withdraw_reason ? ': ' + d.withdraw_reason : '') + '. Change the status to reopen it.'}) : null,
       el('h3', {text: 'DEAL'}),
       kv([['Received', day(d.received)], ['Product', [d.product, d.purpose, d.asset].filter(Boolean).join(' · ')], ['Amount', money(d.amount)], ['Value', money(d.value)],
         ['Address', [d.address, d.city, d.state].filter(Boolean).join(', ')], ['Borrower', d.borrower], ['Credit', d.credit], ['Occupancy', d.occupancy],
@@ -474,6 +513,57 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
       d.uploads && d.uploads.length ? [el('h3', {text: 'UPLOADS'}), el('div', {}, d.uploads.map(u => el('div', {class: 's'}, safeUrl(u.url) ? el('a', {href: u.url, target: '_blank', rel: 'noopener noreferrer', text: u.file || u.need || 'File'}) : (u.file || ''))))] : null,
       d.notes ? [el('h3', {text: 'NOTES FROM THE FORM'}), el('div', {class: 'note', text: d.notes})] : null);
     return el('div', {class: 'body'}, left, right);
+  }
+
+  /* ---------- inbox: partner messages, one thread per partner + deal ---------- */
+  function threads() {
+    const by = {};
+    (data.messages || []).forEach(m => {
+      const k = m.rep_id + '|' + (m.deal_id || '');
+      const t = by[k] = by[k] || {k, rep_id: m.rep_id, deal_id: m.deal_id || '', partner: m.partner || m.rep_id, list: [], unread: 0};
+      t.list.push(m); if (!m.read) t.unread++;
+    });
+    return Object.values(by).map(t => { t.list.sort((a, b) => String(a.t).localeCompare(String(b.t))); t.last = t.list[t.list.length - 1]; return t; })
+      .sort((a, b) => (b.unread > 0) - (a.unread > 0) || String(b.last.t).localeCompare(String(a.last.t)));
+  }
+  function openThread(k) { thread = k; go('inbox'); if (view === 'inbox') render(); }
+  const when = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}); };
+  function vInbox(box) {
+    box.append(el('h1', {}, 'Partner ', el('em', {}, 'Inbox.')), el('p', {class: 'lead', text: 'Partners write from their portal. Your reply lands there and in their email.'}));
+    const ts = threads();
+    let cur = ts.find(t => t.k === thread);
+    if (!cur && thread) { const [rid, did] = thread.split('|'); const r = data.reps.find(x => x.rep_id === rid); if (r) cur = {k: thread, rep_id: rid, deal_id: did || '', partner: r.name, list: [], unread: 0}; }
+    if (!ts.length && !cur) { box.append(el('div', {class: 'empty', text: 'No messages yet. Partners can write from the chat button in their portal.'})); return; }
+    const wrap = el('div', {class: 'inbox' + (cur ? ' reading' : '')});
+    wrap.append(el('div', {class: 'threads'}, ts.map(t => el('button', {class: 'th' + (cur && t.k === cur.k ? ' on' : '') + (t.unread ? ' unread' : ''), onclick: () => { thread = t.k; render(); }},
+      el('span', {class: 't', text: t.partner + (t.deal_id ? ' · ' + t.deal_id.slice(-4) : ' · General')}), el('span', {class: 'd', text: day(t.last.t)}),
+      el('span', {class: 's', text: (t.last.from === 'DOL' ? 'You: ' : '') + t.last.text})))));
+    if (cur) {
+      const deal = cur.deal_id ? data.deals.find(d => d.id === cur.deal_id) : null;
+      const feed = el('div', {class: 'feed'}, cur.list.length ? cur.list.map(m => el('div', {class: 'bub ' + (m.from === 'DOL' ? 'd' : 'p')}, m.text,
+        el('small', {text: (m.from === 'DOL' ? String(m.author || 'DOL').split('@')[0] + ' · ' : '') + when(m.t)}))) : el('div', {class: 's', style: 'color:var(--dim);text-align:center', text: 'Start the conversation.'}));
+      const ta = el('textarea', {placeholder: 'Reply to ' + cur.partner, maxlength: 2000});
+      const send = el('button', {class: 'btn gold', text: 'Send'});
+      send.onclick = async () => {
+        const text = ta.value.trim(); if (!text) { ta.focus(); return; }
+        send.disabled = true;
+        try { const r = await call('admin_reply', {rep_id: cur.rep_id, deal_id: cur.deal_id, text}); if (r.ok) { toast('Sent. ' + cur.partner + ' gets an email.'); ta.value = ''; await load(true); } else toast('Could not send: ' + r.error, true); }
+        catch (_) { toast('Could not reach the server.', true); }
+        finally { send.disabled = false; }
+      };
+      ta.onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send.click(); };
+      wrap.append(el('div', {class: 'conv'},
+        el('header', {}, el('button', {class: 'btn line sm back', onclick: () => { thread = ''; render(); }, text: '‹ All'}),
+          el('div', {}, el('b', {text: cur.partner}), el('div', {class: 's', text: deal ? deal.id + ' · ' + ([deal.address, deal.city].filter(Boolean).join(', ') || deal.product) + ' · ' + deal.status : 'General'})),
+          deal ? el('button', {class: 'btn line sm od', text: 'Open deal', onclick: () => openDeal(deal.id)}) : null),
+        feed, el('div', {class: 'reply'}, ta, send)));
+      setTimeout(() => { feed.scrollTop = feed.scrollHeight; }, 0);
+      if (cur.unread) {
+        cur.list.forEach(m => { m.read = true; }); data.totals.unread = Math.max(0, (data.totals.unread || 0) - cur.unread); cur.unread = 0; badges();
+        call('admin_mark_read', {rep_id: cur.rep_id, deal_id: cur.deal_id}).catch(() => {});
+      }
+    }
+    box.append(wrap);
   }
 
   /* ---------- claims ---------- */
