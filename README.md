@@ -72,3 +72,11 @@ Served with GitHub Pages from `main` / root. To use a custom domain (e.g. `intak
 1. Repo **Settings → Pages → Custom domain**, enter the subdomain, save.
 2. At the DNS provider add a `CNAME` record: host `intake`, value `buzzywrld.github.io`.
 3. Once DNS resolves, tick **Enforce HTTPS**.
+
+### Accounts and safety (Dec 14)
+- Anyone can open an account at `/portal#signup`. The row lands on the Reps tab as Pending and turns Active when they enter the emailed code. Set Status to Paused to block someone.
+- When an email is verified, earlier public-form deals with that ISO email show in that partner's portal.
+- Public-form submitters get a receipt with a prefilled signup link (Settings `email_iso_receipt`).
+- Every value written to the Sheet is stored as text if it starts with = + - @ (no formula injection). Deal IDs and Received dates come from the server.
+- Possible duplicates are flagged in the `Possible duplicate` column (menu: Flag possible duplicate deals). Nothing is deleted.
+- Extra alert inboxes: Script properties `NOTIFY_EXTRA` (comma separated). Keep personal emails out of this public repo.

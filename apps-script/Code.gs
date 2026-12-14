@@ -37,7 +37,8 @@ const COLUMNS = [
   ['Occupancy', 'occupancy', 110], ['Attribution', 'attribution', 170], ['Hold reason', 'hold_reason', 170],
   ['Needs', 'needs', 240], ['Docs folder', 'docs_folder', 160],
   ['Tier', 'tier', 60], ['Business purpose', 'bp_verified', 90], ['Docs complete', 'docs_complete', 90],
-  ['Fee collected (client)', 'fee_client', 120], ['Fee from lender', 'fee_lender', 110], ['Fee collected date', 'fee_date', 110], ['Client refund date', 'refund_date', 110]
+  ['Fee collected (client)', 'fee_client', 120], ['Fee from lender', 'fee_lender', 110], ['Fee collected date', 'fee_date', 110], ['Client refund date', 'refund_date', 110],
+  ['Possible duplicate', 'dup_of', 150]
 ];
 const REP_COLUMNS = ['Rep ID', 'Name', 'Company', 'Email', 'Phone', 'Ref code', 'Parent rep ID', 'Status', 'Key hash', 'Key issued', 'Created', 'Notes',
   'Agreement accepted', 'Agreement version', 'W-9 verified', 'ID verified', 'Bank verified', 'Docs folder'];
@@ -93,7 +94,10 @@ function cell_(key, d) {
   if (key === 'received' || key === 'close_date' || key === 'status_updated' || key === 'fee_date' || key === 'refund_date') { const dt = new Date(String(v).length === 10 ? v + 'T12:00:00' : v); return isNaN(dt) ? v : dt; }
   return v;
 }
-function toRow_(d, hdrs) { return hdrs.map(h => KEY_BY_HEADER[h] ? cell_(KEY_BY_HEADER[h], d) : ''); }
+/** Text that starts with = + - @ (or a tab/CR) would run as a Sheets formula. Store it as plain text. */
+function safe_(v) { return typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? "'" + v : v; }
+function safeRow_(arr) { return arr.map(safe_); }
+function toRow_(d, hdrs) { return safeRow_(hdrs.map(h => KEY_BY_HEADER[h] ? cell_(KEY_BY_HEADER[h], d) : '')); }
 
 /** Fresh install only. Refuses to run on a sheet that already has deals. */
 function setupFreshSheet() {
@@ -155,7 +159,7 @@ function records_(sh) {
 }
 function setCells_(sh, row, obj) {
   const h = headers_(sh);
-  Object.keys(obj).forEach(k => { const j = h.indexOf(k); if (j >= 0) sh.getRange(row, j + 1).setValue(obj[k]); });
+  Object.keys(obj).forEach(k => { const j = h.indexOf(k); if (j >= 0) sh.getRange(row, j + 1).setValue(safe_(obj[k])); });
 }
 function hash_(s) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8)
@@ -198,13 +202,14 @@ function publicRep_(r) {
 
 /** Intake form and portal post here (text/plain JSON). A post with no action is a deal submission. */
 function doPost(e) {
-  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return json_({ok: false, error: 'busy'});
   try {
     const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (p.website) return json_({ok: true}); // honeypot: bots fill it, people never see it
     const a = p.action || 'submit';
     if (a === 'submit') return json_(submit_(p));
-    if (a === 'join') return json_(join_(p));
+    if (a === 'join') return json_(signup_(p)); // old join links use the same verified flow
     if (a === 'signup') return json_(signup_(p));
     if (a === 'login_start') return json_(loginStart_(p));
     if (a === 'login_verify') return json_(loginVerify_(p));
@@ -230,9 +235,14 @@ function submit_(p) {
   if (!d || !d.loan_type || !d.loan_amount) return {ok: false, error: 'missing required fields'};
   // Never trust rep fields sent by the browser: they come only from the Reps tab below.
   ['rep_id', 'parent_rep_id', 'referred_by', 'submitted_via', 'rep_update', 'status_updated', 'lender', 'next_step'].forEach(k => { delete d[k]; });
-  if (!String(d.deal_id || '').trim()) // direct API callers may omit it
-    d.deal_id = 'DOL-' + Utilities.formatDate(new Date(), 'America/New_York', 'yyMMdd') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X');
-  d.received = d.submitted_at || new Date().toISOString();
+  Object.keys(d).forEach(k => { if (typeof d[k] === 'string') d[k] = d[k].slice(0, 2000); });
+  const existing = records_(sheet_());
+  const taken = {}; existing.forEach(r => { taken[String(r['Deal ID'])] = 1; });
+  // Keep the form's ID only if it is well formed and unused; otherwise the server issues one.
+  if (!/^DOL-\d{6}-[A-Z0-9]{4}$/.test(String(d.deal_id || '')) || taken[d.deal_id]) {
+    do { d.deal_id = 'DOL-' + Utilities.formatDate(new Date(), 'America/New_York', 'yyMMdd') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X'); } while (taken[d.deal_id]);
+  }
+  d.received = new Date().toISOString(); // server time only: attribution depends on it
   d.status = 'New'; d.source = 'Intake form'; d.submitted_via = 'Public form';
   d.status_updated = new Date().toISOString();
   if (p.key) {
@@ -248,10 +258,11 @@ function submit_(p) {
     if (ref) { d.referred_by = ref['Rep ID']; d.submitted_via = 'Referral link'; }
   }
   if (!d.iso_email) return {ok: false, error: 'missing required fields'};
-  ['attribution', 'hold_reason', 'needs', 'docs_folder', 'tier', 'bp_verified', 'docs_complete', 'fee_client', 'fee_lender', 'fee_date', 'refund_date'].forEach(k => { delete d[k]; });
+  ['dup_of', 'attribution', 'hold_reason', 'needs', 'docs_folder', 'tier', 'bp_verified', 'docs_complete', 'fee_client', 'fee_lender', 'fee_date', 'refund_date'].forEach(k => { delete d[k]; });
   const sh = sheet_();
   const hdrs = ensureHeaders_(sh);
-  d.attribution = attribution_(d, records_(sh));
+  d.attribution = attribution_(d, existing);
+  d.dup_of = dupOf_(d, existing);
   if (d.occupancy === 'owner_occupied') d.hold_reason = 'Owner-occupied: route to residential partner. No referral fee.';
   sh.appendRow(toRow_(d, hdrs));
   const row = sh.getLastRow();
@@ -260,10 +271,10 @@ function submit_(p) {
   if (d.rep_id) who += '\nPortal rep: ' + d.rep_id + (d.parent_rep_id ? ' (brought on by ' + d.parent_rep_id + ')' : '');
   else if (d.referred_by) who += '\nReferred by: ' + d.referred_by;
   try {
-    MailApp.sendEmail({to: NOTIFY_TO, replyTo: d.iso_email, subject: p.subject || ('New deal ' + d.deal_id),
+    MailApp.sendEmail({to: NOTIFY_TO, replyTo: d.iso_email, subject: dealSubject_(d),
       body: (p.deal_sheet || JSON.stringify(d, null, 2)) + who + '\n\nCRM row ' + row + ': ' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
   } catch (mailErr) { console.error(mailErr); }
-  if (!d.rep_id && yes_(settings_().email_iso_receipt) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.iso_email))) {
+  if (!d.rep_id && yes_(settings_().email_iso_receipt) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.iso_email)) && onceFor_('rc_' + hash_(String(d.iso_email).toLowerCase()), 21600) && budget_('receipt', 25)) {
     const q = ['signup=1', 'email=' + encodeURIComponent(d.iso_email), 'name=' + encodeURIComponent(d.iso_name || ''), 'company=' + encodeURIComponent(d.iso_company || '')].join('&');
     try {
       MailApp.sendEmail({to: d.iso_email, replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions', subject: 'Deal received: ' + d.deal_id,
@@ -277,6 +288,7 @@ function iso_(v) { return v instanceof Date ? v.toISOString() : (v ? String(v) :
 function num_(v) { const n = parseFloat(String(v).replace(/[^0-9.]/g, '')); return isNaN(n) ? null : n; }
 
 function pipeline_(rep) {
+  claimDeals_(rep);
   const id = rep['Rep ID'];
   const deals = records_(sheet_());
   const names = {}; records_(repsSheet_()).forEach(r => { names[r['Rep ID']] = r['Name']; });
@@ -320,7 +332,7 @@ function join_(p) {
   const row = {'Rep ID': nextRepId_(reps), 'Name': name, 'Company': String(p.company || '').slice(0, 80), 'Email': email,
     'Phone': String(p.phone || '').slice(0, 30), 'Ref code': newRefCode_(name, reps), 'Parent rep ID': parent['Rep ID'],
     'Status': 'Pending', 'Created': new Date(), 'Notes': 'Joined via ' + parent['Name'] + "'s link"};
-  sh.appendRow(headers_(sh).map(h => row[h] !== undefined ? row[h] : ''));
+  sh.appendRow(safeRow_(headers_(sh).map(h => row[h] !== undefined ? row[h] : '')));
   try {
     MailApp.sendEmail({to: NOTIFY_TO, subject: 'New ISO signup: ' + name + ' (via ' + parent['Name'] + ')',
       body: name + (row['Company'] ? ' · ' + row['Company'] : '') + '\n' + email + (row['Phone'] ? ' · ' + row['Phone'] : '') +
@@ -336,13 +348,22 @@ function signup_(p) {
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return {ok: false, error: 'name_and_email_required'};
   const sh = repsSheet_(), reps = records_(sh);
   const found = reps.filter(r => String(r['Email']).toLowerCase() === email)[0];
-  if (found) { if (found['Status'] === 'Active' || found['Status'] === 'Pending') sendCode_(email); return {ok: true}; } // same answer, nothing leaks
+  const cache = CacheService.getScriptCache(), h = hash_(email);
   const parent = p.ref ? repByCode_(p.ref) : null;
   const viaParent = parent && String(parent['Email']).toLowerCase() !== email;
-  const row = {'Rep ID': nextRepId_(reps), 'Name': name, 'Company': String(p.company || '').trim().slice(0, 80), 'Email': email,
-    'Phone': String(p.phone || '').trim().slice(0, 30), 'Ref code': newRefCode_(name, reps), 'Parent rep ID': viaParent ? parent['Rep ID'] : '',
-    'Status': 'Pending', 'Created': new Date(), 'Notes': viaParent ? 'Joined via ' + parent['Name'] + "'s link" : 'Signed up in the portal'};
-  sh.appendRow(headers_(sh).map(h => row[h] !== undefined ? row[h] : ''));
+  const details = {name: name, company: String(p.company || '').trim().slice(0, 80), phone: String(p.phone || '').trim().slice(0, 30), parent: viaParent ? parent['Rep ID'] : ''};
+  if (found) {
+    // Details and the inviting partner apply only when the inbox owner enters the code (see loginVerify_).
+    if (found['Status'] === 'Pending') cache.put('sd_' + h, JSON.stringify(details), 3600);
+    if (found['Status'] === 'Active' || found['Status'] === 'Pending') sendCode_(email);
+    return {ok: true}; // same answer, nothing leaks
+  }
+  if (!budget_('signup', 40)) return {ok: false, error: 'busy'};
+  cache.put('sd_' + h, JSON.stringify(details), 3600);
+  const row = {'Rep ID': nextRepId_(reps), 'Name': name, 'Company': details.company, 'Email': email,
+    'Phone': details.phone, 'Ref code': newRefCode_(name, reps), 'Parent rep ID': '',
+    'Status': 'Pending', 'Created': new Date(), 'Notes': 'Signed up in the portal'};
+  sh.appendRow(safeRow_(headers_(sh).map(h => row[h] !== undefined ? row[h] : '')));
   sendCode_(email);
   try {
     MailApp.sendEmail({to: NOTIFY_TO, subject: 'New partner signup: ' + name + (viaParent ? ' (via ' + parent['Name'] + ')' : ''),
@@ -364,6 +385,38 @@ function claimDeals_(rep) {
   return n;
 }
 
+function short$_(n) {
+  n = num_(n); if (n == null) return '';
+  if (n >= 1e6) return '$' + Number((n / 1e6).toFixed(2)) + 'M';
+  if (n >= 1e3) return '$' + Math.round(n / 1e3) + 'K';
+  return '$' + n;
+}
+function dealSubject_(d) {
+  const prod = (LABELS.loan_type && LABELS.loan_type[d.loan_type]) || d.loan_type || 'Deal';
+  return 'New deal ' + d.deal_id + ': ' + prod + ' · ' + short$_(d.loan_amount) + (d.property_state ? ' · ' + String(d.property_state).slice(0, 20) : '') + (d.dup_of ? ' · possible duplicate of ' + d.dup_of : '');
+}
+/** Same borrower and same address or amount within 60 days = flag only. Nothing is ever deleted. */
+function dupOf_(d, rows) {
+  const b = norm_(d.borrower_name), a = normAddr_(d.property_address), amt = num_(d.loan_amount), since = Date.now() - 60 * 864e5;
+  if (!b) return '';
+  const hit = rows.filter(r => norm_(r['Borrower']) === b && (!r['Received'] || new Date(r['Received']).getTime() >= since) &&
+    ((a && normAddr_(r['Address']) === a) || (amt && num_(r['Loan amount']) === amt)))[0];
+  return hit ? String(hit['Deal ID']) : '';
+}
+/** Menu: mark existing rows that look like duplicates (email backfill + form). Flags only. */
+function menuFlagDuplicates() {
+  const sh = sheet_(); ensureHeaders_(sh);
+  const rows = records_(sh), h = headers_(sh), col = h.indexOf('Possible duplicate') + 1;
+  let n = 0;
+  rows.forEach((r, i) => {
+    const earlier = rows.slice(0, i), b = norm_(r['Borrower']), a = normAddr_(r['Address']), amt = num_(r['Loan amount']);
+    if (!b || r['Possible duplicate']) return;
+    const hit = earlier.filter(x => norm_(x['Borrower']) === b && ((a && normAddr_(x['Address']) === a) || (amt && num_(x['Loan amount']) === amt)))[0];
+    if (hit) { sh.getRange(r._row, col).setValue(String(hit['Deal ID'])); n++; }
+  });
+  SpreadsheetApp.getUi().alert(n + ' possible duplicate(s) flagged in the "Possible duplicate" column. Nothing was deleted.');
+}
+
 function doGet() { return json_({ok: true, service: 'DOL Deal Desk CRM'}); }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
@@ -376,6 +429,7 @@ function onOpen() {
     .addItem('Issue new link for selected rep', 'menuReissueSelected')
     .addSeparator()
     .addItem('Recalculate partner payouts', 'menuRecalcPayouts')
+    .addItem('Flag possible duplicate deals', 'menuFlagDuplicates')
     .addItem('Open payout settings', 'menuSettings')
     .addSeparator()
     .addItem('Turn on status-change tracking and emails', 'installStatusTrigger')
@@ -413,7 +467,7 @@ function menuAddRep() {
   if (!name) return ui.alert('Name is required.');
   const row = {'Rep ID': nextRepId_(reps), 'Name': name, 'Company': co.getResponseText().trim(), 'Email': email,
     'Ref code': newRefCode_(name, reps), 'Status': 'Active', 'Created': new Date(), 'Notes': 'Added by admin'};
-  sh.appendRow(headers_(sh).map(h => row[h] !== undefined ? row[h] : ''));
+  sh.appendRow(safeRow_(headers_(sh).map(h => row[h] !== undefined ? row[h] : '')));
   const rep = records_(sh).filter(r => r['Rep ID'] === row['Rep ID'])[0];
   const send = email && ui.alert('Email the portal link to ' + email + ' now?', ui.ButtonSet.YES_NO) === ui.Button.YES;
   showLink_(rep, issueLink_(sh, rep, send));
@@ -452,6 +506,10 @@ function installStatusTrigger() {
 function onDealEdit(e) {
   const sh = e.range.getSheet();
   if (sh.getName() !== SHEET_NAME || e.range.getRow() < 2) return;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return;
+  try { onDealEdit_(e, sh); } finally { lock.releaseLock(); }
+}
+function onDealEdit_(e, sh) {
   const h = headers_(sh);
   const c1 = e.range.getColumn(), c2 = c1 + e.range.getNumColumns() - 1;
   const hit = name => { const c = h.indexOf(name) + 1; return c && c >= c1 && c <= c2; };
@@ -586,7 +644,7 @@ function attribution_(d, rows) {
 /* ---------- timeline ---------- */
 
 function timelineSheet_() { return tab_(TIMELINE_SHEET, ['Time', 'Deal ID', 'Status', 'Note']); }
-function logEvent_(dealId, status, note) { if (dealId) timelineSheet_().appendRow([new Date(), dealId, status, note || '']); }
+function logEvent_(dealId, status, note) { if (dealId) timelineSheet_().appendRow(safeRow_([new Date(), dealId, status, note || ''])); }
 function eventsByDeal_() {
   const out = {};
   records_(timelineSheet_()).forEach(r => { (out[r['Deal ID']] = out[r['Deal ID']] || []).push({t: iso_(r['Time']), status: r['Status'], note: r['Note'] || ''}); });
@@ -655,7 +713,7 @@ function upload_(rep, p) {
   const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HHmm');
   const file = target.createFile(Utilities.newBlob(Utilities.base64Decode(p.data), mime, stamp + ' ' + (kind === 'deal' ? '' : p.kind.toUpperCase() + ' ') + name));
   const need = String(p.need || '').slice(0, 200);
-  uploadsSheet_().appendRow([new Date(), rep['Rep ID'], deal ? deal['Deal ID'] : '', UPLOAD_KINDS[kind], need, file.getName(), file.getUrl()]);
+  uploadsSheet_().appendRow(safeRow_([new Date(), rep['Rep ID'], deal ? deal['Deal ID'] : '', UPLOAD_KINDS[kind], need, file.getName(), file.getUrl()]));
   try {
     MailApp.sendEmail({to: NOTIFY_TO, subject: 'Upload from ' + rep['Name'] + ': ' + (deal ? deal['Deal ID'] : UPLOAD_KINDS[kind]),
       body: rep['Name'] + ' (' + rep['Rep ID'] + ') uploaded ' + file.getName() + (need ? '\nFor: ' + need : '') + '\n' + file.getUrl() +
@@ -741,7 +799,7 @@ function recalcPayouts_() {
   Object.keys(keep).forEach(id => { if (keep[id]['Paid date'] && !out.some(o => o['Payout ID'] === id)) { const r = Object.assign({}, keep[id]); delete r._row; r['Status'] = 'Paid (review: deal changed)'; out.push(r); } });
   sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), PAYOUT_COLUMNS.length).clearContent();
   if (out.length) {
-    sh.getRange(2, 1, out.length, PAYOUT_COLUMNS.length).setValues(out.map(o => PAYOUT_COLUMNS.map(h => o[h] === undefined ? '' : o[h])));
+    sh.getRange(2, 1, out.length, PAYOUT_COLUMNS.length).setValues(out.map(o => safeRow_(PAYOUT_COLUMNS.map(h => o[h] === undefined ? '' : o[h]))));
     sh.getRange(2, PAYOUT_COLUMNS.indexOf('Fee basis') + 1, out.length, 1).setNumberFormat('$#,##0.00');
     sh.getRange(2, PAYOUT_COLUMNS.indexOf('Amount') + 1, out.length, 1).setNumberFormat('$#,##0.00');
     sh.getRange(2, PAYOUT_COLUMNS.indexOf('Rate') + 1, out.length, 1).setNumberFormat('0%');
@@ -762,7 +820,7 @@ function wallet_(rep) {
     payable: sum(list, i => i.status === 'Payable'),
     pending: sum(list, i => i.status === 'Pending' || /^On hold/.test(i.status)),
     clawback: sum(list, i => i.status === 'Clawback'),
-    earned: sum(list, i => /^(Paid|Payable|Pending|On hold)/.test(i.status)) - sum(list, i => i.status === 'Clawback')});
+    earned: sum(list, i => /^(Paid|Payable|Pending|On hold)/.test(i.status))});
   return {ok: true, terms: publicTerms_(), rep: publicRep_(rep), items: items,
     totals: {personal: totals(items.filter(i => i.type === 'Personal')), referral: totals(items.filter(i => i.type === 'Referral')), all: totals(items)}};
 }
@@ -796,9 +854,17 @@ function loginStart_(p) {
   return {ok: true}; // same answer whether or not the email is on file
 }
 /** Email a 6-digit code (10 minutes, one per minute per email). */
+/** Mail budget per 6 hours, and keep at least 15 sends of daily quota for deal alerts and codes. */
+function budget_(name, max) {
+  try { if (typeof MailApp.getRemainingDailyQuota === 'function' && MailApp.getRemainingDailyQuota() < 15) return false; } catch (_) {}
+  const cache = CacheService.getScriptCache(), k = 'bud_' + name, n = Number(cache.get(k) || 0);
+  if (n >= max) return false;
+  cache.put(k, String(n + 1), 21600); return true;
+}
+function onceFor_(k, ttl) { const c = CacheService.getScriptCache(); if (c.get(k)) return false; c.put(k, '1', ttl); return true; }
 function sendCode_(email) {
   const cache = CacheService.getScriptCache(), h = hash_(email);
-  if (!cache.get('lc_cool_' + h)) {
+  if (!cache.get('lc_cool_' + h) && Number(cache.get('lf_' + h) || 0) < 10 && budget_('code', 60)) {
     const code = String(100000 + Math.floor(Math.random() * 900000));
     cache.put('lc_' + h, JSON.stringify({h: hash_(code), n: 0}), 600);
     cache.put('lc_cool_' + h, '1', 60);
@@ -812,20 +878,39 @@ function loginVerify_(p) {
   const email = String(p.email || '').trim().toLowerCase(), code = String(p.code || '').replace(/\D/g, '');
   const cache = CacheService.getScriptCache(), h = hash_(email);
   const entry = JSON.parse(cache.get('lc_' + h) || 'null');
+  const fails = Number(cache.get('lf_' + h) || 0);
+  if (fails >= 10) return {ok: false, error: 'too_many'}; // locked for 6 hours across new codes
   if (!entry) return {ok: false, error: 'expired'};
   if (entry.n >= 5) { cache.remove('lc_' + h); return {ok: false, error: 'too_many'}; }
-  if (hash_(code) !== entry.h) { entry.n++; cache.put('lc_' + h, JSON.stringify(entry), 600); return {ok: false, error: 'bad_code'}; }
+  if (hash_(code) !== entry.h) { entry.n++; cache.put('lc_' + h, JSON.stringify(entry), 600); cache.put('lf_' + h, String(fails + 1), 21600); return {ok: false, error: 'bad_code'}; }
+  cache.remove('lf_' + h);
   cache.remove('lc_' + h);
   const rs = repsSheet_();
   const rep = records_(rs).filter(r => String(r['Email']).toLowerCase() === email && (r['Status'] === 'Active' || r['Status'] === 'Pending'))[0];
   if (!rep) return {ok: false, error: 'expired'};
-  if (rep['Status'] === 'Pending') { // email proven: open the account
-    setCells_(rs, rep._row, {'Status': 'Active', 'Key issued': new Date()});
-    rep['Status'] = 'Active';
+  if (rep['Status'] === 'Pending') { // email proven: open the account with the details from the latest signup
+    const sd = JSON.parse(cache.get('sd_' + h) || 'null') || {};
+    const upd = {'Status': 'Active', 'Key issued': new Date()};
+    if (sd.name) upd['Name'] = sd.name;
+    if (sd.company) upd['Company'] = sd.company;
+    if (sd.phone) upd['Phone'] = sd.phone;
+    if (sd.parent && sd.parent !== rep['Rep ID']) {
+      const par = records_(rs).filter(r => r['Rep ID'] === sd.parent)[0];
+      upd['Parent rep ID'] = sd.parent; upd['Notes'] = 'Joined via ' + (par ? par['Name'] : sd.parent) + "'s link";
+    }
+    setCells_(rs, rep._row, upd); cache.remove('sd_' + h);
+    Object.assign(rep, upd);
   }
   claimDeals_(rep);
+  const props = PropertiesService.getScriptProperties(), all = props.getProperties(), now = Date.now(), mine = [];
+  Object.keys(all).forEach(k => {
+    if (k.indexOf('sess_') !== 0) return;
+    let v = null; try { v = JSON.parse(all[k]); } catch (_) {}
+    if (!v || v.exp < now) props.deleteProperty(k); else if (v.rep === rep['Rep ID']) mine.push([k, v.exp]);
+  });
+  mine.sort((a, b) => a[1] - b[1]).slice(0, Math.max(0, mine.length - 9)).forEach(x => props.deleteProperty(x[0])); // 10 devices max
   const key = 's.' + newKey_();
-  PropertiesService.getScriptProperties().setProperty('sess_' + hash_(key), JSON.stringify({rep: rep['Rep ID'], exp: Date.now() + 90 * 864e5}));
+  props.setProperty('sess_' + hash_(key), JSON.stringify({rep: rep['Rep ID'], exp: now + 90 * 864e5}));
   return {ok: true, key: key};
 }
 function signout_(key) {

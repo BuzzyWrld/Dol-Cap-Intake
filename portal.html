@@ -454,7 +454,7 @@ details.terms summary{justify-content:center}
 
   // ---- key from the private link: #k=... (fragment never reaches a server), then strip it
   const hash = new URLSearchParams(location.hash.slice(1));
-  if (hash.get('k')) { store.set('dol_rep_key', hash.get('k')); history.replaceState(null, '', location.pathname); }
+  if (hash.get('k')) { if (!store.get('dol_rep_key')) store.set('dol_rep_key', hash.get('k')); history.replaceState(null, '', location.pathname); } // never swap an existing sign-in for a link's
   const joinCode = hash.get('join');
   const key = store.get('dol_rep_key');
   const showGate = id => { ['gLoading', 'gLocked', 'gJoin', 'gJoined'].forEach(g => $('#' + g).hidden = g !== id); $('#gate').hidden = false; $('#app').hidden = true; };

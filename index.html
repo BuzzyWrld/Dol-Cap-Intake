@@ -660,7 +660,7 @@ JSON with the field names works too.'></textarea>
   // ---- helpers ----
   const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.]/g,'')); return isNaN(n) ? null : n; };
   const fmt$ = n => n == null ? '' : '$' + Math.round(n).toLocaleString('en-US');
-  const short$ = n => n == null ? '' : n >= 1e6 ? '$' + (n/1e6).toFixed(n % 1e6 ? 2 : 0).replace(/\.?0+$/,'') + 'M' : n >= 1e3 ? '$' + Math.round(n/1e3) + 'K' : '$' + n;
+  const short$ = n => n == null ? '' : n >= 1e6 ? '$' + Number((n/1e6).toFixed(2)) + 'M' : n >= 1e3 ? '$' + Math.round(n/1e3) + 'K' : '$' + n;
   const val = name => { const els = form.elements[name]; if (!els) return ''; if (els instanceof RadioNodeList) { const c = [...els].filter(e=>e.checked); return els[0]?.type === 'checkbox' ? c.map(e=>e.value) : (c[0]?.value || ''); } return els.type === 'checkbox' ? (els.checked ? [els.value] : []) : els.value.trim(); };
   const fmtDate = v => { const d = new Date(v + 'T12:00:00'); return isNaN(d) ? v : d.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}); };
   const lbl = (k, v) => (LABELS[k] && LABELS[k][v]) || v;
@@ -869,14 +869,18 @@ JSON with the field names works too.'></textarea>
   // ---- submit ----
   async function submit() {
     for (let s = 0; s < 3; s++) if (!check(s)) { show(s); return {ok:false, error:'validation', step:s}; }
-    const d = getDeal(); const id = newId(); d.deal_id = id; d.submitted_at = new Date().toISOString();
-    const text = sheetText(d, id);
+    const d = getDeal(); let id = newId(); d.deal_id = id; d.submitted_at = new Date().toISOString();
+    let text = sheetText(d, id);
     const btn = $('#submit'); btn.disabled = true; btn.firstChild.textContent = 'Sending… ';
     let ok = false;
     try {
       // text/plain avoids a CORS preflight, which Apps Script can't answer
-      const r = await fetch(CONFIG.endpoint, {method:'POST', body: JSON.stringify({ subject: `New deal ${id}: ${lbl('loan_type', d.loan_type)} · ${short$(d.loan_amount)}${d.property_state ? ' · ' + d.property_state : ''}`, deal:d, deal_sheet:text, website: form.elements.website.value, ...(repKey ? {key: repKey} : refCode ? {ref: refCode} : {}) })});
-      const j = await r.json().catch(() => ({})); ok = r.ok && j.ok === true;
+      const send = who => fetch(CONFIG.endpoint, {method:'POST', body: JSON.stringify({ deal:d, deal_sheet:text, website: form.elements.website.value, ...who })});
+      let r = await send(repKey ? {key: repKey} : refCode ? {ref: refCode} : {});
+      let j = await r.json().catch(() => ({}));
+      if (j.error === 'invalid_key') { r = await send({}); j = await r.json().catch(() => ({})); } // expired portal session: still deliver the deal
+      ok = r.ok && j.ok === true;
+      if (ok && j.deal_id && j.deal_id !== id) { text = text.split(id).join(j.deal_id); id = j.deal_id; d.deal_id = id; }
     } catch (_) { ok = false; }
     btn.disabled = false; btn.firstChild.textContent = 'Send to desk';
     sent = true;
