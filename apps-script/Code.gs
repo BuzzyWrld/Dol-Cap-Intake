@@ -63,11 +63,13 @@ const COLUMNS = [
   ['Fee collected (client)', 'fee_client', 120], ['Fee from lender', 'fee_lender', 110], ['Fee collected date', 'fee_date', 110], ['Client refund date', 'refund_date', 110],
   ['Possible duplicate', 'dup_of', 150],
   // Attribution for deals sent before the portal: Verified (portal, email match or approved claim), Claim pending, Disputed, or blank.
-  ['Attribution status', 'attr_status', 150], ['Attribution note', 'attr_note', 220]
+  ['Attribution status', 'attr_status', 150], ['Attribution note', 'attr_note', 220],
+  // DOL-set rate for this deal (overrides the partner's rate and the default). Set from the master portal.
+  ['Rate %', 'rate_pct', 70]
 ];
 const REP_COLUMNS = ['Rep ID', 'Name', 'Company', 'Email', 'Phone', 'Ref code', 'Parent rep ID', 'Status', 'Key hash', 'Key issued', 'Created', 'Notes',
   'Agreement accepted', 'Agreement version', 'W-9 verified', 'ID verified', 'Bank verified', 'Docs folder',
-  'Says referred by', 'Says forwarded to', 'Tier'];
+  'Says referred by', 'Says forwarded to', 'Rate %'];
 const REP_STATUSES = ['Pending', 'Active', 'Paused'];
 // What a rep sees for each internal status. Lenders and internal notes are never sent to reps.
 // Wording follows the Referral Partner Agreement: no lender, funding or placement language toward partners.
@@ -218,12 +220,14 @@ function repByCode_(code) {
   const c = String(code).trim().toLowerCase();
   return records_(repsSheet_()).filter(r => String(r['Ref code']).toLowerCase() === c && r['Status'] === 'Active')[0] || null;
 }
+/** A partner's own rate override (Reps tab "Rate %", set by DOL only), or 0. */
+function repRate_(r) { const n = num_(r && r['Rate %']); return n != null && n > 0 && n <= 50 ? n : 0; }
 function publicRep_(r) {
   return {rep_id: r['Rep ID'], name: r['Name'], company: r['Company'], email: r['Email'], phone: r['Phone'], ref_code: r['Ref code'],
     agreement_accepted: iso_(r['Agreement accepted']), agreement_version: r['Agreement version'] || '',
     w9: yes_(r['W-9 verified']), id: yes_(r['ID verified']), bank: yes_(r['Bank verified']), payout_ready: repReady_(r),
     says_referred_by: r['Says referred by'] || '', says_forwarded_to: r['Says forwarded to'] || '',
-    tier: parseInt(String(r['Tier'] || '').replace(/\D/g, ''), 10) || 0};
+    rate: repRate_(r)};
 }
 
 /* ---------- web app ---------- */
@@ -296,7 +300,7 @@ function submit_(p) {
     if (ref) { d.referred_by = ref['Rep ID']; d.submitted_via = 'Referral link'; }
   }
   if (!d.iso_email) return {ok: false, error: 'missing required fields'};
-  ['dup_of', 'attr_status', 'attr_note', 'attribution', 'hold_reason', 'needs', 'docs_folder', 'tier', 'bp_verified', 'docs_complete', 'fee_client', 'fee_lender', 'fee_date', 'refund_date'].forEach(k => { delete d[k]; });
+  ['dup_of', 'attr_status', 'attr_note', 'attribution', 'hold_reason', 'needs', 'docs_folder', 'tier', 'rate_pct', 'bp_verified', 'docs_complete', 'fee_client', 'fee_lender', 'fee_date', 'refund_date'].forEach(k => { delete d[k]; });
   const sh = sheet_();
   const hdrs = ensureHeaders_(sh);
   d.attribution = attribution_(d, existing);
@@ -681,7 +685,7 @@ function onDealEdit_(e, sh) {
       if (hit('Needs') && String(e.value || '').trim() && needsList_(row['Needs']).length) notifyPartner_(row, 'Action needed');
     }
   }
-  if (['Fee collected (client)', 'Fee from lender', 'Fee collected date', 'Client refund date', 'Tier', 'Business purpose', 'Docs complete', 'Attribution', 'Hold reason', 'Occupancy'].some(hit)) {
+  if (['Fee collected (client)', 'Fee from lender', 'Fee collected date', 'Client refund date', 'Tier', 'Rate %', 'Business purpose', 'Docs complete', 'Attribution', 'Hold reason', 'Occupancy'].some(hit)) {
     try { recalcPayouts_(); } catch (err) { console.error(err); }
   }
 }
@@ -698,13 +702,15 @@ function onDealEdit_(e, sh) {
  *   6.2  pay on consulting fees actually collected (fee_basis = client_collected)
  *   1.5  24-month attribution lock (Existing Account)
  *   6.3  Net 15 after the trigger; 6.4 90-day clawback; 6.5 W-9/W-8 before payment
- *   Sch. A  tiers 10/15/20%, single payout per referred Client
+ *   Sch. A  tiers 10/15/20%, single payout per referred Client. Dec 14 decision: flat 10% (flat_pct) for every partner; amend Schedule A to match.
  * Every rule is a row in the Settings tab, so a signed amendment is a settings change, not a rebuild.
  * ===================================================================== */
 
 const SETTINGS_SHEET = 'Settings', TIMELINE_SHEET = 'Timeline', UPLOADS_SHEET = 'Uploads', PAYOUTS_SHEET = 'Payouts';
 const SETTING_DEFAULTS = [
   ['fee_basis', 'client_collected', 'client_collected = pay only on consulting fees the client paid DOL (Agreement 6.2 as signed). all_gross = also count fees from lending partners (only after counsel signs off on an amended 6.2).'],
+  ['flat_pct', 10, 'Default partner rate: % of the fee basis. DOL sets rates; partners never choose. Set a partner\'s own rate (Reps tab "Rate %") or a deal\'s rate (Deals tab "Rate %") in the master portal. Set 0 to use the Schedule A tiers below instead.'],
+  ['rate_max_pct', 30, 'Top of the range partners see ("10% to 30% depending on the deal"). Display only: DOL can set any partner or deal from 0 to 50% in the master portal, and that partner sees their own number.'],
   ['tier_1_pct', 10, 'Schedule A Tier 1, Referral only. % of the fee basis.'],
   ['tier_2_pct', 15, 'Schedule A Tier 2, Qualified introduction.'],
   ['tier_3_pct', 20, 'Schedule A Tier 3, Full facilitation.'],
@@ -739,7 +745,7 @@ function settings_() {
   const add = SETTING_DEFAULTS.filter(d => !(d[0] in have));
   if (add.length) { sh.getRange(sh.getLastRow() + 1, 1, add.length, 3).setValues(add); sh.setColumnWidth(3, 520); }
   const out = {}; SETTING_DEFAULTS.forEach(d => { out[d[0]] = d[0] in have && have[d[0]] !== '' ? have[d[0]] : d[1]; });
-  ['tier_1_pct', 'tier_2_pct', 'tier_3_pct', 'default_tier', 'referral_override_pct', 'attribution_lock_months', 'net_days', 'clawback_days']
+  ['flat_pct', 'rate_max_pct', 'tier_1_pct', 'tier_2_pct', 'tier_3_pct', 'default_tier', 'referral_override_pct', 'attribution_lock_months', 'net_days', 'clawback_days']
     .forEach(k => { out[k] = num_(out[k]) || 0; });
   out.fee_basis = String(out.fee_basis).trim() === 'all_gross' ? 'all_gross' : 'client_collected';
   out.payout_per = String(out.payout_per).trim() === 'deal' ? 'deal' : 'client';
@@ -747,7 +753,7 @@ function settings_() {
 }
 function publicTerms_() {
   const S = settings_();
-  return {fee_basis: S.fee_basis, tiers: [S.tier_1_pct, S.tier_2_pct, S.tier_3_pct], payout_per: S.payout_per,
+  return {fee_basis: S.fee_basis, flat_pct: S.flat_pct, rate_max_pct: S.rate_max_pct, tiers: [S.tier_1_pct, S.tier_2_pct, S.tier_3_pct], payout_per: S.payout_per,
     override_pct: S.referral_override_pct, lock_months: S.attribution_lock_months, net_days: S.net_days,
     clawback_days: S.clawback_days, agreement_version: String(S.agreement_version), require_tax_docs: yes_(S.require_tax_docs)};
 }
@@ -930,7 +936,10 @@ function recalcPayouts_() {
       const k = partnerKey + '|' + (norm_(d['Borrower']) || d['Deal ID']);
       if (seen[k]) reason = 'One payout per client (Schedule A): paid on ' + seen[k]; else seen[k] = d['Deal ID'];
     }
-    const tier = Math.min(3, Math.max(1, parseInt(String(d['Tier']).replace(/\D/g, ''), 10) || (rep ? parseInt(String(rep['Tier'] || '').replace(/\D/g, ''), 10) : 0) || S.default_tier || 1));
+    const tier = Math.min(3, Math.max(1, parseInt(String(d['Tier']).replace(/\D/g, ''), 10) || S.default_tier || 1));
+    // Rate: partner override (Reps "Rate %"), else the flat rate, else the Schedule A tier.
+    const dealRate = repRate_({'Rate %': d['Rate %']}), own = repRate_(rep), pct = dealRate || own || S.flat_pct || S['tier_' + tier + '_pct'];
+    const why = dealRate ? 'Deal rate ' + dealRate + '%' : own ? 'Your rate ' + own + '%' : S.flat_pct ? 'Standard ' + S.flat_pct + '%' : 'Tier ' + tier;
     const feeDate = new Date(d['Fee collected date']), payable = new Date(feeDate.getTime() + S.net_days * 864e5);
     const refund = d['Client refund date'] ? new Date(d['Client refund date']) : null;
     const refunded = refund && !isNaN(refund) && refund - feeDate <= S.clawback_days * 864e5;
@@ -947,10 +956,10 @@ function recalcPayouts_() {
       else status = now >= payable ? 'Payable' : 'Pending';
       out.push({'Payout ID': id, 'Rep ID': repRow ? repRow['Rep ID'] : '', 'Partner': repRow ? repRow['Name'] : (d['ISO'] || ''), 'Type': type,
         'Deal ID': d['Deal ID'], 'Client': d['Borrower'] || '', 'Product': d['Product'] || '', 'Fee basis': basis, 'Rate': pct / 100,
-        'Amount': status === 'Cancelled' ? 0 : amount, 'Status': status, 'Reason': reason || (type === 'Referral' ? 'Override on ' + (rep ? rep['Name'] : '') : 'Tier ' + tier),
+        'Amount': status === 'Cancelled' ? 0 : amount, 'Status': status, 'Reason': reason || (type === 'Referral' ? 'Override on ' + (rep ? rep['Name'] : '') : why),
         'Fee collected date': feeDate, 'Payable date': payable, 'Paid date': m['Paid date'] || '', 'Paid ref': m['Paid ref'] || '', 'Admin note': m['Admin note'] || ''});
     };
-    line('Personal', rep, S['tier_' + tier + '_pct']);
+    line('Personal', rep, pct);
     const parent = rep && rep['Parent rep ID'] ? reps[rep['Parent rep ID']] : null;
     if (parent && S.referral_override_pct > 0) line('Referral', parent, S.referral_override_pct);
   });
@@ -1100,7 +1109,7 @@ function menuSettings() { settings_(); SpreadsheetApp.getActiveSpreadsheet().get
 
 const ADMIN_LOG_SHEET = 'Admin log';
 const ADMIN_DEAL_FIELDS = {status: 'Status', next_step: 'Next step', needs: 'Needs', rep_update: 'Rep update', hold_reason: 'Hold reason',
-  lender: 'Lender', tier: 'Tier', bp_verified: 'Business purpose', docs_complete: 'Docs complete',
+  lender: 'Lender', tier: 'Tier', rate_pct: 'Rate %', bp_verified: 'Business purpose', docs_complete: 'Docs complete',
   fee_client: 'Fee collected (client)', fee_lender: 'Fee from lender', fee_date: 'Fee collected date', refund_date: 'Client refund date',
   attr_status: 'Attribution status', attr_note: 'Attribution note', rep_id: 'Rep ID'};
 const ADMIN_DATE_FIELDS = {fee_date: 1, refund_date: 1};
@@ -1170,7 +1179,7 @@ function adminOverview_(who) {
       iso: r['ISO'] || '', iso_company: r['ISO company'] || '', iso_email: r['ISO email'] || '', iso_phone: r['ISO phone'] || '',
       rep_id: r['Rep ID'] || '', rep_name: names[r['Rep ID']] || '', submitted_via: r['Submitted via'] || '', source: r['Source'] || '',
       attribution: r['Attribution'] || '', attr_status: r['Attribution status'] || '', attr_note: r['Attribution note'] || '',
-      hold_reason: r['Hold reason'] || '', dup_of: r['Possible duplicate'] || '', tier: r['Tier'] || '',
+      hold_reason: r['Hold reason'] || '', dup_of: r['Possible duplicate'] || '', tier: r['Tier'] || '', rate_pct: num_(r['Rate %']) || '',
       bp_verified: yes_(r['Business purpose']), docs_complete: yes_(r['Docs complete']),
       fee_client: num_(r['Fee collected (client)']), fee_lender: num_(r['Fee from lender']),
       fee_date: iso_(r['Fee collected date']), refund_date: iso_(r['Client refund date']),
@@ -1180,7 +1189,7 @@ function adminOverview_(who) {
   const repOut = reps.map(r => ({rep_id: r['Rep ID'], name: r['Name'] || '', company: r['Company'] || '', email: r['Email'] || '', phone: r['Phone'] || '',
     status: r['Status'] || '', parent: r['Parent rep ID'] || '', parent_name: names[r['Parent rep ID']] || '', created: iso_(r['Created']),
     agreement: iso_(r['Agreement accepted']), w9: yes_(r['W-9 verified']), id: yes_(r['ID verified']), bank: yes_(r['Bank verified']), ready: repReady_(r),
-    says_referred_by: r['Says referred by'] || '', says_forwarded_to: r['Says forwarded to'] || '', notes: r['Notes'] || '', tier: String(r['Tier'] || ''),
+    says_referred_by: r['Says referred by'] || '', says_forwarded_to: r['Says forwarded to'] || '', notes: r['Notes'] || '', rate: repRate_(r) || '',
     deals: deals.filter(d => d.rep_id === r['Rep ID']).length}));
   const claims = records_(claimsSheet_()).map(c => ({id: c['Claim ID'], time: iso_(c['Time']), rep_id: c['Rep ID'], partner: c['Partner'], type: c['Type'],
     deal_id: c['Deal ID'], detail: c['Detail'] || '', evidence: c['Evidence'] || '', status: c['Status'] || '', note: c['DOL note'] || '', applied: iso_(c['Applied'])}))
@@ -1191,7 +1200,7 @@ function adminOverview_(who) {
   const open = deals.filter(d => !/^(Closed|Dead)$/.test(d.status));
   const sum = list => list.reduce((s, d) => s + (d.amount || 0), 0);
   return {ok: true, me: who, statuses: STATUSES, partner_statuses: REP_STATUS, deals: deals, reps: repOut, claims: claims, payouts: payouts,
-    totals: {open: open.length, open_volume: sum(open), stale: open.filter(d => d.stale).length, needs: open.filter(d => d.needs.trim()).length,
+    flat_pct: settings_().flat_pct, totals: {open: open.length, open_volume: sum(open), stale: open.filter(d => d.stale).length, needs: open.filter(d => d.needs.trim()).length,
       holds: open.filter(d => d.hold_reason).length, dups: deals.filter(d => d.dup_of && !/^Dead$/.test(d.status)).length,
       claims: claims.filter(c => c.status === 'Pending').length, payable: payouts.filter(x => x.status === 'Payable').reduce((s, x) => s + x.amount, 0),
       pending_reps: repOut.filter(r => r.status === 'Pending').length}};
@@ -1209,6 +1218,7 @@ function adminUpdateDeal_(who, p) {
     if (k === 'status' && STATUSES.indexOf(v) < 0) return {ok: false, error: 'bad_status'};
     if (k === 'rep_id' && v && !records_(repsSheet_()).some(r => r['Rep ID'] === v)) return {ok: false, error: 'bad_rep'};
     if (k === 'tier' && v && !/^[123]$/.test(v)) return {ok: false, error: 'bad_tier'};
+    if (k === 'rate_pct' && v) { const n = num_(v); if (n == null || n <= 0 || n > 50) return {ok: false, error: 'bad_rate'}; v = n; }
     if ((k === 'fee_client' || k === 'fee_lender') && v) { const n = num_(v); if (n == null || n < 0) return {ok: false, error: 'bad_amount'}; v = n; }
     if (ADMIN_DATE_FIELDS[k] && v) { const d = new Date(v + (/^\d{4}-\d{2}-\d{2}$/.test(v) ? 'T12:00:00' : '')); if (isNaN(d)) return {ok: false, error: 'bad_date'}; v = d; }
     if (ADMIN_YES_FIELDS[k]) v = yes_(v) ? 'Yes' : '';
@@ -1224,7 +1234,7 @@ function adminUpdateDeal_(who, p) {
   const after = records_(sh).filter(r => r._row === row._row)[0], nowPartner = repStatus_(after);
   if (nowPartner !== beforePartner) { logEvent_(after['Deal ID'], nowPartner, ''); notifyPartner_(after, nowPartner); }
   else if (upd['Needs'] && needsList_(upd['Needs']).length) notifyPartner_(after, 'Action needed');
-  if (['Fee collected (client)', 'Fee from lender', 'Fee collected date', 'Client refund date', 'Tier', 'Business purpose', 'Docs complete', 'Hold reason', 'Rep ID', 'Attribution status'].some(c => c in upd)) {
+  if (['Fee collected (client)', 'Fee from lender', 'Fee collected date', 'Client refund date', 'Tier', 'Rate %', 'Business purpose', 'Docs complete', 'Hold reason', 'Rep ID', 'Attribution status'].some(c => c in upd)) {
     try { recalcPayouts_(); } catch (err) { console.error(err); }
   }
   adminLog_(who, 'Deal edit', id, changed.join('\n'));
@@ -1258,10 +1268,10 @@ function adminRep_(who, p) {
     upd['Parent rep ID'] = pid;
   }
   if ('notes' in f) upd['Notes'] = String(f.notes || '').slice(0, 1000);
-  if ('tier' in f) { const t = String(f.tier || '').trim(); if (t && !/^[123]$/.test(t)) return {ok: false, error: 'bad_tier'}; upd['Tier'] = t; }
+  if ('rate' in f) { const t = String(f.rate == null ? '' : f.rate).trim(), n = num_(t); if (t && (n == null || n <= 0 || n > 50)) return {ok: false, error: 'bad_rate'}; upd['Rate %'] = t ? n : ''; }
   if (!Object.keys(upd).length) return {ok: true, unchanged: true};
   setCells_(rs, rep._row, upd);
-  if ('W-9 verified' in upd || 'ID verified' in upd || 'Bank verified' in upd || 'Parent rep ID' in upd || 'Tier' in upd) { try { recalcPayouts_(); } catch (err) { console.error(err); } }
+  if ('W-9 verified' in upd || 'ID verified' in upd || 'Bank verified' in upd || 'Parent rep ID' in upd || 'Rate %' in upd) { try { recalcPayouts_(); } catch (err) { console.error(err); } }
   adminLog_(who, 'Partner edit', rep['Rep ID'], Object.keys(upd).map(k => k + ': ' + upd[k]).join('\n'));
   return {ok: true};
 }

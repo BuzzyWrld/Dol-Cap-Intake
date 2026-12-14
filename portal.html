@@ -203,7 +203,6 @@ details.terms ul{margin:12px 0 0 18px;display:flex;flex-direction:column;gap:6px
 .agree label{display:flex;gap:12px;align-items:flex-start;color:var(--text);margin-bottom:14px;cursor:pointer}
 .agree.earn .big{font-size:15px;color:var(--text);margin-top:10px}
 .agree.earn .big span{font-family:var(--serif);font-variant-numeric:lining-nums;font-size:30px;color:var(--gold2);margin-right:4px}
-.agree.earn li.on{color:var(--gold2);font-weight:600}
 .agree input{width:20px;height:20px;accent-color:var(--gold2);flex:none;margin-top:1px}
 
 /* ---------- gate ---------- */
@@ -685,8 +684,8 @@ details.terms summary{justify-content:center}
     }).join('') : '<div class="empty"><b>No Payouts Yet.</b>Fees land here once DOL collects on a client you referred.</div>';
     $('#wTermsList').innerHTML = [
       `Paid on ${terms.fee_basis === 'all_gross' ? 'what DOL actually receives' : 'consulting fees DOL actually collects'} on your client. Never on loan size or funding.`,
-      `Tier rate: ${(terms.tiers || [10, 15, 20]).join(' / ')}% (referral, introduction, full facilitation).`,
-      terms.payout_per === 'deal' ? 'Every deal with a collected fee pays.' : 'One payout per client. Tiers do not stack.',
+      me.rate ? `Your rate: ${me.rate}%, set by DOL.` : terms.flat_pct ? `Rate: ${terms.flat_pct}%${(terms.rate_max_pct || 0) > terms.flat_pct ? ' to ' + terms.rate_max_pct + '% depending on the deal' : ''}, set by DOL.` : `Tier rate: ${(terms.tiers || [10, 15, 20]).join(' / ')}%.`,
+      terms.payout_per === 'deal' ? 'Every deal with a collected fee pays.' : 'One payout per client.',
       `Net ${terms.net_days || 15} after collection. Client refund within ${terms.clawback_days || 90} days reverses it.`,
       `No fee on self-referrals, owner-occupied homes, or clients registered by another partner in the last ${terms.lock_months || 24} months.`
     ].map(x => `<li>${esc(x)}</li>`).join('');
@@ -761,15 +760,13 @@ details.terms summary{justify-content:center}
     alert('profile', n < 4);
     $('#pChecks').innerHTML = docs.map(([k, t, sub, done]) => `<div class="chk ${done ? 'done' : ''}"><span class="c">${done ? '<svg class="i" style="width:16px;height:16px;stroke-width:2.4"><use href="#i-check"/></svg>' : ''}</span><div><b>${t}</b><span>${esc(sub)}</span></div>
       ${k !== 'agreement' && !done ? `<label class="btn line sm up"><svg class="i"><use href="#i-up"/></svg>Upload<input type="file" data-kind="${k}"></label>` : ''}</div>`).join('');
-    const tiers = T.tiers || [10, 15, 20], names = ['Referral only', 'Qualified introduction', 'Full facilitation'];
+    const lo = T.flat_pct || 10, hi = Math.max(lo, T.rate_max_pct || lo);
     const basis = T.fee_basis === 'all_gross' ? 'of the fees DOL earns on each client you refer' : 'of the consulting fees DOL collects from each client you refer';
-    const mine = me.tier >= 1 && me.tier <= 3 ? me.tier : 0;
     const earn = `<div class="agree earn"><b style="color:var(--text)">What You Earn</b>
-      ${mine ? `<p class="big"><span>${esc(tiers[mine - 1])}%</span> ${esc(basis)}.</p><p class="sub2">Your tier: Tier ${mine}, ${esc(names[mine - 1])}.</p>`
-        : `<p class="big"><span>${esc(tiers[0])} to ${esc(tiers[2])}%</span> ${esc(basis)}.</p>`}
-      <ul>${tiers.map((t, i) => `<li${mine === i + 1 ? ' class="on"' : ''}>Tier ${i + 1}, ${names[i]}: ${esc(t)}%</li>`).join('')}
-        <li>${T.payout_per === 'deal' ? 'Every deal with a collected fee pays.' : 'One payout per client. Tiers do not stack.'}</li>
-        <li>Paid Net ${esc(T.net_days || 15)} after DOL collects. Never on loan size or funding.</li></ul></div>`;
+      ${me.rate ? `<p class="big"><span>${esc(me.rate)}%</span> ${esc(basis)}.</p><p class="sub2">Your rate, set by DOL. A deal can carry its own rate if agreed.</p>`
+        : `<p class="big"><span>${esc(lo)}${hi > lo ? ' to ' + esc(hi) : ''}%</span> ${esc(basis)}${hi > lo ? ', depending on the deal' : ''}.</p><p class="sub2">${esc(lo)}% unless DOL sets a different rate with you.</p>`}
+      <ul><li>${T.payout_per === 'deal' ? 'Every deal with a collected fee pays.' : 'One payout per client.'}</li>
+        <li>Paid Net ${esc(T.net_days || 15)} after DOL collects. Never on loan size or funding.</li><li>Each payout in your Wallet shows the rate used.</li></ul></div>`;
     $('#pAgree').innerHTML = earn + (me.agreement_accepted ? '' : `<div class="agree"><b style="color:var(--text)">Independent Referral Partner Agreement</b>
       <ul><li>You introduce clients. DOL provides consulting services.</li><li>You don't negotiate terms or present DOL as arranging financing.</li><li>Use the required disclaimer when you mention DOL.</li><li>24-month non-circumvention on clients you refer.</li></ul>
       <label><input type="checkbox" id="agreeBox"> I have signed the Independent Referral Partner Agreement and agree to its terms.</label>
