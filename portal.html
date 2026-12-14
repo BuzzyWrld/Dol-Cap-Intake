@@ -143,6 +143,56 @@ td.num{font-family:var(--mono)}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--gold2);color:#111;font-weight:700;padding:10px 18px;border-radius:10px;opacity:0;transition:.25s;z-index:9;font-size:13px;pointer-events:none}
 .toast.on{opacity:1;transform:translateX(-50%)}
 
+/* deal detail */
+.deal{cursor:pointer}
+.deal .more{grid-column:1/-1;font-size:12px;color:var(--dim)}
+.detail{grid-column:1/-1;border-top:1px solid var(--line);padding-top:16px;margin-top:4px;cursor:default;display:grid;gap:18px}
+.steps{display:flex;gap:0;overflow-x:auto}
+.steps div{flex:1;min-width:92px;position:relative;padding-top:18px;font-size:12px;color:var(--dim)}
+.steps div::before{content:"";position:absolute;top:5px;left:0;right:0;height:2px;background:var(--line2)}
+.steps div::after{content:"";position:absolute;top:0;left:0;width:12px;height:12px;border-radius:50%;background:var(--panel);border:2px solid var(--line2)}
+.steps div.done{color:var(--text)}
+.steps div.done::before,.steps div.done::after{background:var(--gold2);border-color:var(--gold2)}
+.steps div.now::after{box-shadow:0 0 0 4px rgba(232,201,122,.25)}
+.steps small{display:block;color:var(--dim);font-family:var(--mono);font-size:10.5px}
+.flag{font-size:13px;padding:10px 12px;border-radius:10px;border:1px solid var(--line2);color:var(--muted)}
+.needs h3,.log h3{font-size:11px;letter-spacing:1.8px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:8px}
+.need{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid rgba(224,122,106,.35);border-radius:10px;margin-bottom:6px;font-size:13.5px}
+.need span{flex:1}
+.need.got{border-color:var(--line2);color:var(--muted)}
+.need.got span::after{content:" · uploaded, in review";color:var(--ok);font-size:12px}
+.log ul{list-style:none;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.log li b{font-weight:600}
+.log li small{color:var(--dim);font-family:var(--mono);font-size:11px;margin-left:6px}
+input[type=file]{display:none}
+/* wallet */
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{padding:8px 14px;border-radius:99px;border:1px solid var(--line2);color:var(--muted);font-size:13px;font-weight:600}
+.tabs button.on{background:var(--gold2);color:#141210;border-color:var(--gold2)}
+.banner{padding:14px 16px;border-radius:12px;border:1px solid rgba(224,122,106,.35);background:rgba(224,122,106,.07);font-size:13.5px;margin-bottom:16px}
+.banner.ok{border-color:rgba(127,197,154,.35);background:rgba(127,197,154,.07)}
+.terms{padding:18px 20px;margin-top:18px;font-size:13px;color:var(--muted)}
+.terms b{color:var(--text)}
+.terms ul{margin:8px 0 0 18px;display:flex;flex-direction:column;gap:4px}
+.p-paid{color:#141210;background:#8fd6a8;border-color:#8fd6a8}
+.p-payable{color:#8fd6a8;border-color:rgba(143,214,168,.45)}
+.p-pending{color:#e8c97a;border-color:rgba(232,201,122,.35)}
+.p-hold,.p-claw{color:#ff9b88;border-color:rgba(255,155,136,.45)}
+.p-none{color:var(--dim);border-color:var(--line2)}
+td small{display:block;color:var(--dim);font-size:11.5px}
+/* profile */
+.checks{display:flex;flex-direction:column;gap:10px}
+.chk{display:flex;align-items:center;gap:14px;padding:16px 18px}
+.chk .dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line2);flex:none;font-size:13px}
+.chk.done .dot{background:var(--ok);border-color:var(--ok);color:#111}
+.chk div{flex:1}
+.chk b{display:block;font-size:14.5px}
+.chk span{font-size:12.5px;color:var(--muted)}
+.agree{padding:20px;margin-top:16px;font-size:13.5px;color:var(--muted)}
+.agree label{display:flex;gap:10px;align-items:flex-start;margin:14px 0;color:var(--text)}
+.agree ul{margin:8px 0 0 18px;display:flex;flex-direction:column;gap:4px}
+.gate .alt{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+
 @media (max-width:900px){
   .app{grid-template-columns:minmax(0,1fr)}
   aside,nav,main{min-width:0}
@@ -160,6 +210,9 @@ td.num{font-family:var(--mono)}
   .deal .amt{grid-row:2;grid-column:1}
   .deal .st{grid-row:1/3;grid-column:2;align-self:start}
   th:nth-child(3),td:nth-child(3){display:none}
+  #v-wallet th:nth-child(2),#v-wallet td:nth-child(2){display:none}
+  #v-wallet td:first-child{min-width:130px}
+  #v-wallet .badge{white-space:normal}
   th,td{padding:11px 12px}
 }
 </style>
@@ -172,6 +225,9 @@ td.num{font-family:var(--mono)}
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
   <symbol id="i-msg" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
   <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1z"/><path d="M4 7V6a2 2 0 0 1 2-2h10v3"/><circle cx="16" cy="13.5" r="1.3"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5M4 13a8 8 0 0 0 14.5 4.5"/><path d="M5 3v4h4M19 21v-4h-4"/></symbol>
 </defs></svg>
 
@@ -184,13 +240,21 @@ td.num{font-family:var(--mono)}
       <div class="eyebrow">ISO portal</div>
       <h1>Private <em>access.</em></h1>
       <p id="gLockedMsg">This portal opens from the private link DOL Capital Solutions sent you. Open that link on this device and you'll stay signed in.</p>
-      <p>Want to send a deal without an account? <a href="./">Use the public deal form</a>. Need a link? Email <a href="mailto:contact@dolcapsolutions.com">contact@dolcapsolutions.com</a>.</p>
       <p><button class="btn ghost sm" id="gRetry" hidden><svg class="i"><use href="#i-refresh"/></svg>Try again</button></p>
+      <div class="alt">
+        <form id="codeForm" novalidate>
+          <label>Or sign in with the email DOL has on file<input name="email" type="email" autocomplete="email" required></label>
+          <label id="codeWrap" hidden>6-digit code from your email<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+          <div class="err" id="codeErr" hidden></div>
+          <button class="btn gold" type="submit" id="codeBtn" style="justify-content:center">Email me a code</button>
+        </form>
+      </div>
+      <p>Want to send a deal without an account? <a href="./">Use the public deal form</a>. No portal yet? Email <a href="mailto:contact@dolcapsolutions.com">contact@dolcapsolutions.com</a>.</p>
     </div>
     <div id="gJoin" hidden>
       <div class="eyebrow">ISO program</div>
       <h1>Join the <em>desk.</em></h1>
-      <p>Get your own portal to submit deals to DOL Capital Solutions and track every status. Fast reads, straight to lenders.</p>
+      <p>Get your own portal to refer clients to DOL Capital Solutions, track every status, and see your referral fees.</p>
       <form id="joinForm" novalidate>
         <label>Full name<input name="name" autocomplete="name" required></label>
         <label>Company<input name="company" autocomplete="organization"></label>
@@ -218,7 +282,9 @@ td.num{font-family:var(--mono)}
     <nav aria-label="Portal">
       <button data-view="submit" class="on"><svg class="i"><use href="#i-plus"/></svg>Submit a deal</button>
       <button data-view="pipeline"><svg class="i"><use href="#i-pipe"/></svg>Pipeline<span class="count" id="actionCount" hidden></span></button>
-      <button data-view="referrals"><svg class="i"><use href="#i-users"/></svg>ISO program</button>
+      <button data-view="wallet"><svg class="i"><use href="#i-wallet"/></svg>Wallet</button>
+      <button data-view="referrals"><svg class="i"><use href="#i-users"/></svg>Referrals</button>
+      <button data-view="profile"><svg class="i"><use href="#i-user"/></svg>Profile<span class="count" id="profCount" hidden>!</span></button>
     </nav>
     <div class="foot">
       <span>Questions? <a href="mailto:contact@dolcapsolutions.com">contact@dolcapsolutions.com</a></span>
@@ -239,11 +305,11 @@ td.num{font-family:var(--mono)}
       <div class="stats">
         <div class="card stat"><small>Active</small><b id="stActive">0</b></div>
         <div class="card stat alert"><small>Action needed</small><b id="stAction">0</b></div>
-        <div class="card stat"><small>Funded</small><b id="stFunded">0</b></div>
-        <div class="card stat"><small>Volume sent</small><b id="stVol">$0</b></div>
+        <div class="card stat"><small>Completed</small><b id="stFunded">0</b></div>
+        <div class="card stat"><small>Volume submitted</small><b id="stVol">$0</b></div>
       </div>
       <div class="filters" id="filters">
-        <button data-f="all" class="on">All</button><button data-f="active">Active</button><button data-f="action">Action needed</button><button data-f="funded">Funded</button><button data-f="declined">Declined</button>
+        <button data-f="all" class="on">All</button><button data-f="active">Active</button><button data-f="action">Action needed</button><button data-f="funded">Completed</button><button data-f="declined">Declined</button>
       </div>
       <div class="deals" id="mine"></div>
       <div id="downWrap" hidden>
@@ -252,10 +318,36 @@ td.num{font-family:var(--mono)}
       </div>
     </section>
 
+    <section id="v-wallet" hidden>
+      <div class="top">
+        <div><div class="eyebrow">Your referral fees</div><h1>Wallet<em>.</em></h1>
+        <p class="sub">Fees accrue only when DOL collects its consulting fee on a client you referred, then pay out on the schedule below.</p></div>
+        <button class="btn ghost sm" id="wRefresh"><svg class="i"><use href="#i-refresh"/></svg>Refresh</button>
+      </div>
+      <div id="wBanner"></div>
+      <div class="tabs" id="wTabs"><button data-w="all" class="on">All payouts</button><button data-w="Personal">Personal</button><button data-w="Referral">Referral</button></div>
+      <div class="stats">
+        <div class="card stat"><small>Earned</small><b id="wEarned">$0</b></div>
+        <div class="card stat"><small>Pending</small><b id="wPending">$0</b></div>
+        <div class="card stat"><small>Payable now</small><b id="wPayable">$0</b></div>
+        <div class="card stat"><small>Paid</small><b id="wPaid">$0</b></div>
+      </div>
+      <div class="card"><table><thead><tr><th>Deal</th><th>Fee basis</th><th>Rate</th><th>Amount</th><th>Status</th></tr></thead><tbody id="wRows"></tbody></table></div>
+      <div class="card terms" id="wTerms"></div>
+    </section>
+
+    <section id="v-profile" hidden>
+      <div class="top"><div><div class="eyebrow">Before your first payout</div><h1>Profile<em>.</em></h1>
+        <p class="sub">Your agreement and tax documents. Files go to a private DOL folder; nothing here is shared.</p></div></div>
+      <div class="checks" id="pChecks"></div>
+      <div class="card agree" id="pAgree"></div>
+    </section>
+
     <section id="v-referrals" hidden>
       <div class="top">
         <div><div class="eyebrow">ISO program</div><h1>Bring on <em>ISOs.</em></h1>
-        <p class="sub">Send your link to brokers who bring you deals. They get their own portal, and every deal they send is credited to you as the ISO who brought them on.</p></div>
+        <p class="sub">Send your link to brokers you work with. They get their own portal, and the deals they register show here as the partner who brought them on.</p>
+        <p class="sub" id="ovNote"></p></div>
       </div>
       <div class="links">
         <div class="card lk">
@@ -279,10 +371,10 @@ td.num{font-family:var(--mono)}
       <div class="how">
         <div class="card"><span class="n">01</span><b>Share your link</b>Text it, email it, or put it in your signature.</div>
         <div class="card"><span class="n">02</span><b>They join and submit</b>DOL approves them, and they send deals from their own portal.</div>
-        <div class="card"><span class="n">03</span><b>You track it</b>Their deals show in your pipeline with live status.</div>
+        <div class="card"><span class="n">03</span><b>You track it</b>Their deals show in your pipeline with live status, and any referral fees show in your wallet.</div>
       </div>
       <div class="section-h"><h2>ISOs you brought on</h2><p id="oneOff"></p></div>
-      <div class="card"><table><thead><tr><th>ISO</th><th>Status</th><th>Joined</th><th>Deals</th><th>Funded</th></tr></thead><tbody id="subs"></tbody></table></div>
+      <div class="card"><table><thead><tr><th>ISO</th><th>Status</th><th>Joined</th><th>Deals</th><th>Completed</th></tr></thead><tbody id="subs"></tbody></table></div>
     </section>
   </main>
 </div>
@@ -303,9 +395,26 @@ td.num{font-family:var(--mono)}
     const r = await fetch(ENDPOINT, {method: 'POST', body: JSON.stringify(body)}); // text/plain: no CORS preflight
     return r.json();
   }
-  const STATUS_CLASS = {'Received': 's-received', 'In review': 's-review', 'Action needed': 's-action', 'With lenders': 's-lenders', 'Offer in': 's-offer', 'Closing': 's-closing', 'Funded': 's-funded', 'Declined': 's-declined'};
+  const STATUS_CLASS = {'Received': 's-received', 'In review': 's-review', 'Action needed': 's-action', 'In process': 's-lenders', 'Terms issued': 's-offer', 'Closing': 's-closing', 'Completed': 's-funded', 'Declined': 's-declined'};
   const badge = s => `<span class="badge ${STATUS_CLASS[s] || 's-received'}"><i></i>${esc(s)}</span>`;
-  const closed = s => s === 'Funded' || s === 'Declined';
+  const closed = s => s === 'Completed' || s === 'Declined';
+  const STEPS = ['Received', 'In review', 'In process', 'Terms issued', 'Closing', 'Completed'];
+  const PAY_CLASS = s => s === 'Paid' ? 'p-paid' : s === 'Payable' ? 'p-payable' : s === 'Pending' ? 'p-pending' : /^On hold|Clawback/.test(s) ? 'p-hold' : 'p-none';
+  const cents = n => n == null ? '—' : (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const MAX_MB = 10;
+  function readFile(file) {
+    return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
+  }
+  async function sendFile(file, extra) {
+    if (file.size > MAX_MB * 1048576) { toast('Max ' + MAX_MB + ' MB per file'); return false; }
+    toast('Uploading ' + file.name + '…');
+    try {
+      const j = await api({action: 'upload', key, name: file.name, mime: file.type || 'application/pdf', data: await readFile(file), ...extra});
+      if (j.ok) { toast('Uploaded'); return true; }
+      toast(j.error === 'file_type' ? 'Use PDF, image, Word, Excel or CSV' : j.error === 'too_big' ? 'File too large' : 'Upload failed. Email it to contact@dolcapsolutions.com');
+    } catch (_) { toast('Upload failed. Check your connection.'); }
+    return false;
+  }
 
   window.addEventListener('hashchange', () => location.reload()); // link opened in a tab that already had the portal
   // ---- key from the private link: #k=... (fragment never reaches a server), then strip it from the address bar
@@ -335,9 +444,32 @@ td.num{font-family:var(--mono)}
     });
     return;
   }
+  $('#codeForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, err = $('#codeErr'), btn = $('#codeBtn'); err.hidden = true;
+    const email = f.email.value.trim(), code = f.code.value.trim(), step2 = !$('#codeWrap').hidden;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = 'Enter a valid email.'; err.hidden = false; return; }
+    btn.disabled = true;
+    try {
+      if (!step2) {
+        await api({action: 'login_start', email});
+        $('#codeWrap').hidden = false; btn.textContent = 'Sign in'; f.code.focus();
+        err.textContent = 'If that email has a portal, a code is on its way. It expires in 10 minutes.'; err.style.color = 'var(--muted)'; err.hidden = false;
+      } else {
+        const j = await api({action: 'login_verify', email, code});
+        if (j.ok) { store.set('dol_rep_key', j.key); location.replace(location.pathname); return; }
+        err.style.color = ''; err.textContent = j.error === 'bad_code' ? 'That code is not right. Check the latest email.' : j.error === 'too_many' ? 'Too many tries. Request a new code.' : 'That code expired. Request a new one.';
+        err.hidden = false;
+        if (j.error !== 'bad_code') { $('#codeWrap').hidden = true; btn.textContent = 'Email me a code'; }
+      }
+    } catch (_) { err.textContent = "Couldn't reach DOL. Try again."; err.hidden = false; }
+    btn.disabled = false;
+  });
+
   if (!key) { showGate('gLocked'); return; }
 
-  let me = null, pipe = null, refs = null, filter = 'all';
+  let me = null, terms = null, pipe = null, refs = null, wal = null, filter = 'all', wTab = 'all';
+  const openDeals = new Set();
 
   async function boot() {
     showGate('gLoading');
@@ -348,8 +480,9 @@ td.num{font-family:var(--mono)}
       else { $('#gLockedMsg').textContent = "We couldn't reach the desk just now. Check your connection and try again."; $('#gRetry').hidden = false; }
       showGate('gLocked'); return;
     }
-    me = j.rep;
+    me = j.rep; terms = j.terms || null;
     store.set('dol_rep', JSON.stringify(me));
+    renderProfile();
     $('#repName').textContent = me.name; $('#repCo').textContent = me.company || me.email || '';
     $('#gate').hidden = true; $('#app').hidden = false;
     $('#form').src = 'index.html?embed=1';
@@ -360,8 +493,9 @@ td.num{font-family:var(--mono)}
   // ---- nav
   function view(v) {
     $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
-    ['submit', 'pipeline', 'referrals'].forEach(x => $('#v-' + x).hidden = x !== v);
+    ['submit', 'pipeline', 'wallet', 'referrals', 'profile'].forEach(x => $('#v-' + x).hidden = x !== v);
     if (v === 'pipeline' && !pipe) loadPipeline();
+    if (v === 'wallet') loadWallet();
     window.scrollTo(0, 0);
   }
   $$('nav button').forEach(b => b.addEventListener('click', () => view(b.dataset.view)));
@@ -385,24 +519,49 @@ td.num{font-family:var(--mono)}
     const act = mine.filter(d => d.status === 'Action needed').length;
     $('#stActive').textContent = mine.filter(d => !closed(d.status)).length;
     $('#stAction').textContent = act;
-    $('#stFunded').textContent = mine.filter(d => d.status === 'Funded').length;
+    $('#stFunded').textContent = mine.filter(d => d.status === 'Completed').length;
     $('#stVol').textContent = money(mine.reduce((s, d) => s + (d.amount || 0), 0));
     $('#actionCount').textContent = act; $('#actionCount').hidden = !act;
-    const pick = {all: () => true, active: d => !closed(d.status), action: d => d.status === 'Action needed', funded: d => d.status === 'Funded', declined: d => d.status === 'Declined'}[filter];
+    const pick = {all: () => true, active: d => !closed(d.status), action: d => d.status === 'Action needed', funded: d => d.status === 'Completed', declined: d => d.status === 'Declined'}[filter];
     const list = mine.filter(pick).sort((a, b) => (b.status === 'Action needed') - (a.status === 'Action needed'));
     $('#mine').innerHTML = list.length ? list.map(d => {
       const ds = daysSince(d.status_updated);
-      return `<div class="card deal">
+      return `<div class="card deal" data-deal="${esc(d.deal_id)}">
         <div class="t"><b>${esc(d.product || 'Deal')}${d.purpose ? ' · ' + esc(d.purpose) : ''}</b><span>${esc(d.borrower || '')}${d.borrower && (d.city || d.state) ? ' · ' : ''}${esc([d.city, d.state].filter(Boolean).join(', '))}</span><span style="font-family:var(--mono);font-size:11.5px;color:var(--dim)">${esc(d.deal_id)} · sent ${esc(fmtDate(d.received))}</span></div>
         <div class="amt">${money(d.amount)}<span>requested</span></div>
         <div class="st">${badge(d.status)}${ds != null && !closed(d.status) ? `<div class="days">${ds === 0 ? 'updated today' : ds + (ds === 1 ? ' day' : ' days') + ' in status'}</div>` : ''}</div>
         ${d.rep_update ? `<div class="upd ${d.status === 'Action needed' ? '' : 'info'}">${esc(d.rep_update)}</div>` : ''}
+        ${openDeals.has(d.deal_id) ? detail(d) : `<div class="more">${(d.needs || []).length ? (d.needs.length + ' item' + (d.needs.length === 1 ? '' : 's') + ' needed · ') : ''}Tap for timeline and documents</div>`}
       </div>`;
     }).join('') : `<div class="card empty"><b>${mine.length ? 'Nothing here.' : 'No deals yet.'}</b>${mine.length ? 'Try another filter.' : 'Deals you submit from this portal show up here with live status.'}</div>`;
     const down = pipe.downline || [];
     $('#downWrap').hidden = !down.length;
     $('#down').innerHTML = down.map(d => `<tr><td>${esc(d.from)}</td><td>${esc(d.product || 'Deal')} · <span style="font-family:var(--mono)">${money(d.amount)}</span>${d.state ? ' · ' + esc(d.state) : ''}</td><td>${esc(fmtDate(d.received))}</td><td>${badge(d.status)}</td></tr>`).join('');
   }
+  function detail(d) {
+    const tl = d.timeline || [];
+    const firstAt = st => { const e = tl.find(x => x.status === st); return e ? fmtDate(e.t) : ''; };
+    const cur = d.status === 'Action needed' ? (tl.filter(e => STEPS.includes(e.status)).pop() || {status: 'In review'}).status : d.status;
+    const idx = STEPS.indexOf(cur);
+    const steps = d.status === 'Declined' ? '' : `<div class="steps">${STEPS.map((st, i) => `<div class="${i <= idx ? 'done' : ''}${i === idx ? ' now' : ''}">${esc(st)}<small>${esc(i <= idx ? firstAt(st) : '')}</small></div>`).join('')}</div>`;
+    const got = new Set((d.uploads || []).map(u => u.need).filter(Boolean));
+    const needs = (d.needs || []).length || (d.uploads || []).length ? `<div class="needs"><h3>Documents</h3>
+      ${(d.needs || []).map(n => `<div class="need ${got.has(n) ? 'got' : ''}"><span>${esc(n)}</span><label class="btn ghost sm"><svg class="i"><use href="#i-up"/></svg>Upload<input type="file" data-up="${esc(d.deal_id)}" data-need="${esc(n)}"></label></div>`).join('')}
+      ${(d.uploads || []).filter(u => !u.need || !(d.needs || []).includes(u.need)).map(u => `<div class="need got"><span>${esc(u.file)}</span></div>`).join('')}
+    </div>` : '';
+    const other = `<label class="btn ghost sm" style="justify-self:start"><svg class="i"><use href="#i-up"/></svg>Upload another document<input type="file" data-up="${esc(d.deal_id)}" data-need=""></label>`;
+    const log = `<div class="log"><h3>Activity</h3><ul>${tl.slice().reverse().map(e => `<li><b>${esc(e.status)}</b><small>${esc(fmtDate(e.t))}</small>${e.note ? ' · ' + esc(e.note) : ''}</li>`).join('')}</ul></div>`;
+    return `<div class="detail">${d.flag ? `<div class="flag">${esc(d.flag)}</div>` : ''}${steps}${needs}${other}${log}</div>`;
+  }
+  $('#mine').addEventListener('click', e => {
+    if (e.target.closest('.detail')) return;
+    const c = e.target.closest('[data-deal]'); if (!c) return;
+    const id = c.dataset.deal; openDeals.has(id) ? openDeals.delete(id) : openDeals.add(id); renderPipeline();
+  });
+  $('#mine').addEventListener('change', async e => {
+    const inp = e.target.closest('input[type=file][data-up]'); if (!inp || !inp.files[0]) return;
+    if (await sendFile(inp.files[0], {kind: 'deal', deal_id: inp.dataset.up, need: inp.dataset.need})) loadPipeline();
+  });
   $('#filters').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; $$('#filters button').forEach(x => x.classList.toggle('on', x === b)); if (pipe) renderPipeline(); });
   $('#refresh').addEventListener('click', loadPipeline);
 
@@ -411,19 +570,83 @@ td.num{font-family:var(--mono)}
     try { refs = await api({action: 'referrals', key}); } catch (_) { refs = {ok: false}; }
     if (!refs.ok) { $('#subs').innerHTML = '<tr><td colspan="5" class="empty">Couldn\'t load. Reload the page in a moment.</td></tr>'; return; }
     $('#joinUrl').textContent = refs.join_url; $('#dealUrl').textContent = refs.deal_url;
-    const invite = `${me.name.split(' ')[0]} here. I send my deals to DOL Capital Solutions: fast reads, straight to lenders, live status on every deal. Get your own ISO portal with my link: ${refs.join_url}`;
+    const invite = `${me.name.split(' ')[0]} here. I refer clients to DOL Capital Solutions and track every one in their partner portal. Get your own portal with my link: ${refs.join_url}\n\nI am an independent referral partner and not an employee or agent of DOL Capital Solutions. DOL Capital provides consulting and advisory services and does not execute transactions or arrange/solicit investments.`;
+    $('#ovNote').textContent = refs.override_pct > 0 ? `You earn ${refs.override_pct}% of the fee basis on clients they refer, shown in your wallet under Referral.` : 'Referral payouts on partners you bring on are not active under the current agreement. Their deals still show here.';
     $('#copyInvite').onclick = () => copy(invite);
     $('#smsInvite').href = 'sms:?&body=' + encodeURIComponent(invite);
     $('#mailInvite').href = 'mailto:?subject=' + encodeURIComponent('Send your deals to DOL Capital Solutions') + '&body=' + encodeURIComponent(invite);
     const subs = refs.subs || [];
-    $('#subs').innerHTML = subs.length ? subs.map(s => `<tr><td><b>${esc(s.name)}</b>${s.company ? '<br><span style="color:var(--muted);font-size:12.5px">' + esc(s.company) + '</span>' : ''}</td><td>${s.status === 'Active' ? badge('Active').replace('s-received', 's-offer') : badge(s.status === 'Pending' ? 'Pending approval' : s.status).replace('s-received', 's-declined')}</td><td>${esc(fmtDate(s.joined))}</td><td class="num">${s.deals}</td><td class="num">${s.funded}</td></tr>`).join('')
+    $('#subs').innerHTML = subs.length ? subs.map(s => `<tr><td><b>${esc(s.name)}</b>${s.company ? '<br><span style="color:var(--muted);font-size:12.5px">' + esc(s.company) + '</span>' : ''}</td><td>${s.status === 'Active' ? badge('Active').replace('s-received', 's-offer') : badge(s.status === 'Pending' ? 'Pending approval' : s.status).replace('s-received', 's-declined')}</td><td>${esc(fmtDate(s.joined))}</td><td class="num">${s.deals}</td><td class="num">${s.completed}</td></tr>`).join('')
       : '<tr><td colspan="5" class="empty">No one yet. Share your invite link to bring on your first ISO.</td></tr>';
     $('#oneOff').textContent = refs.referral_link_deals ? refs.referral_link_deals + ' deal' + (refs.referral_link_deals === 1 ? '' : 's') + ' came in through your deal link' : '';
   }
   function copy(t) { navigator.clipboard.writeText(t).then(() => toast('Copied'), () => toast('Copy failed: select and copy the link')); }
   $$('[data-copy]').forEach(b => b.addEventListener('click', () => copy($('#' + b.dataset.copy).textContent)));
 
-  $('#signout').addEventListener('click', () => { store.del('dol_rep_key'); store.del('dol_rep'); location.replace(location.pathname); });
+  $('#signout').addEventListener('click', async () => { try { await api({action: 'signout', key}); } catch (_) {} store.del('dol_rep_key'); store.del('dol_rep'); location.replace(location.pathname); });
+
+  // ---- wallet
+  async function loadWallet() {
+    $('#wRows').innerHTML = '<tr><td colspan="5" class="empty"><div class="spin"></div></td></tr>';
+    try { wal = await api({action: 'wallet', key}); } catch (_) { wal = {ok: false}; }
+    if (!wal.ok) { $('#wRows').innerHTML = '<tr><td colspan="5" class="empty">Couldn\'t load your wallet. Hit Refresh in a moment.</td></tr>'; return; }
+    terms = wal.terms; me = Object.assign(me, wal.rep); renderProfile(); renderWallet();
+  }
+  function renderWallet() {
+    const t = wal.totals[wTab === 'all' ? 'all' : wTab === 'Personal' ? 'personal' : 'referral'];
+    $('#wEarned').textContent = cents(t.earned); $('#wPending').textContent = cents(t.pending);
+    $('#wPayable').textContent = cents(t.payable); $('#wPaid').textContent = cents(t.paid);
+    $('#wBanner').innerHTML = terms && terms.require_tax_docs && !me.payout_ready
+      ? `<div class="banner">Payouts are on hold until your profile is complete: agreement, W-9, ID and bank details. <a href="#" id="goProfile">Finish your profile</a></div>`
+      : `<div class="banner ok">Your profile is complete. Payable amounts go out on the next payout run.</div>`;
+    const gp = $('#goProfile'); if (gp) gp.onclick = e => { e.preventDefault(); view('profile'); };
+    const items = wal.items.filter(i => wTab === 'all' || i.type === wTab);
+    $('#wRows').innerHTML = items.length ? items.map(i => `<tr>
+      <td><b>${esc(i.deal_id)}</b> · ${esc(i.product || '')}<small>${esc(i.type)}${i.client ? ' · ' + esc(i.client) : ''}${i.collected ? ' · fee collected ' + esc(fmtDate(i.collected)) : ''}</small></td>
+      <td class="num">${cents(i.basis)}</td><td class="num">${Math.round(i.rate * 100)}%</td><td class="num">${cents(i.amount)}</td>
+      <td><span class="badge ${PAY_CLASS(i.status)}"><i></i>${esc(i.status)}</span><small>${i.status === 'Paid' ? 'Paid ' + esc(fmtDate(i.paid)) : i.status === 'Pending' ? 'Due ' + esc(fmtDate(i.payable)) : esc(i.reason && i.status === 'Not payable' ? i.reason : '')}</small></td></tr>`).join('')
+      : `<tr><td colspan="5" class="empty"><b>No payouts yet.</b>A line appears here when DOL collects its consulting fee on a client you referred.</td></tr>`;
+    if (terms) $('#wTerms').innerHTML = `<b>How referral fees work</b><ul>
+      <li>Fee basis: ${terms.fee_basis === 'all_gross' ? 'DOL\'s compensation actually received on the referred client' : 'consulting fees DOL actually collects from the referred client'}. Never on loan size, closing or funding.</li>
+      <li>Your rate is set by your tier: ${terms.tiers[0]}% referral only, ${terms.tiers[1]}% qualified introduction, ${terms.tiers[2]}% full facilitation. DOL confirms your tier in writing.</li>
+      <li>${terms.payout_per === 'client' ? 'One payout per referred client. Tiers do not stack.' : 'Each deal with a collected fee pays.'}</li>
+      <li>Paid Net ${terms.net_days} after DOL collects the fee. A client refund within ${terms.clawback_days} days reverses the payout.</li>
+      <li>Clients registered by another partner in the last ${terms.lock_months} months, owner-occupied homes and self-referrals do not earn a fee.</li></ul>`;
+  }
+  $('#wTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; wTab = b.dataset.w; $$('#wTabs button').forEach(x => x.classList.toggle('on', x === b)); if (wal && wal.ok) renderWallet(); });
+  $('#wRefresh').addEventListener('click', loadWallet);
+
+  // ---- profile
+  function renderProfile() {
+    if (!me) return;
+    const docs = [['agreement', 'Referral Partner Agreement', me.agreement_accepted ? 'Accepted ' + fmtDate(me.agreement_accepted) + (me.agreement_version ? ' (v' + me.agreement_version + ')' : '') : 'Accept below', !!me.agreement_accepted],
+      ['w9', 'W-9 (or W-8)', me.w9 ? 'Verified by DOL' : 'Upload a signed W-9', me.w9],
+      ['id', 'Government ID', me.id ? 'Verified by DOL' : 'Driver\'s license or passport', me.id],
+      ['bank', 'Bank details', me.bank ? 'Verified by DOL' : 'Voided check or bank letter. Never type account numbers in email.', me.bank]];
+    $('#pChecks').innerHTML = docs.map(([k, t, sub, done]) => `<div class="card chk ${done ? 'done' : ''}"><span class="dot">${done ? '✓' : ''}</span><div><b>${t}</b><span>${esc(sub)}</span></div>
+      ${k !== 'agreement' && !done ? `<label class="btn ghost sm"><svg class="i"><use href="#i-up"/></svg>Upload<input type="file" data-kind="${k}"></label>` : ''}</div>`).join('');
+    $('#pAgree').innerHTML = me.agreement_accepted ? `<b style="color:var(--text)">Agreement on file.</b> Questions about your terms? Email <a href="mailto:contact@dolcapsolutions.com">contact@dolcapsolutions.com</a>.` :
+      `<b style="color:var(--text)">Independent Referral Partner Agreement</b>
+      <ul><li>You introduce clients; DOL provides consulting services. You don't negotiate terms or hold yourself out as arranging financing.</li>
+      <li>Use the required disclaimer in any outreach that mentions DOL.</li>
+      <li>Fees are a % of consulting fees DOL actually collects, per Schedule A.</li>
+      <li>24-month non-circumvention on clients you refer.</li></ul>
+      <label><input type="checkbox" id="agreeBox"> I have read and signed the DOL Capital Solutions Independent Referral Partner Agreement and agree to its terms.</label>
+      <button class="btn gold sm" id="agreeBtn" disabled>Accept agreement</button>
+      <p style="margin-top:10px;font-size:12.5px">Don't have a copy? Email <a href="mailto:contact@dolcapsolutions.com?subject=Referral%20Partner%20Agreement">contact@dolcapsolutions.com</a> and we'll send it.</p>`;
+    const box = $('#agreeBox'); if (box) { box.onchange = () => { $('#agreeBtn').disabled = !box.checked; }; $('#agreeBtn').onclick = acceptAgreement; }
+    const open = docs.filter(d => !d[4]).length;
+    $('#profCount').hidden = !open;
+  }
+  async function acceptAgreement() {
+    $('#agreeBtn').disabled = true;
+    try { const j = await api({action: 'accept_agreement', key}); if (j.ok) { me = Object.assign(me, j.rep); renderProfile(); toast('Agreement accepted'); return; } } catch (_) {}
+    toast('Could not save. Try again.'); $('#agreeBtn').disabled = false;
+  }
+  $('#pChecks').addEventListener('change', async e => {
+    const inp = e.target.closest('input[type=file][data-kind]'); if (!inp || !inp.files[0]) return;
+    if (await sendFile(inp.files[0], {kind: inp.dataset.kind})) { inp.closest('.chk').querySelector('span:not(.dot)').textContent = 'Uploaded. DOL will verify it.'; inp.closest('label').remove(); }
+  });
 
   boot();
 })();

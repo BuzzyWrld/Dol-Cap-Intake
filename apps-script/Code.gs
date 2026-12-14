@@ -31,15 +31,23 @@ const COLUMNS = [
   ['Units', 'units', 55], ['Revenue', 'annual_revenue', 100], ['Yrs in biz', 'time_in_business', 70], ['Industry', 'industry', 110],
   // Portal columns. Added to the right end of an existing sheet automatically; nothing is cleared.
   ['Rep ID', 'rep_id', 70], ['Parent rep ID', 'parent_rep_id', 90], ['Referred by', 'referred_by', 90], ['Submitted via', 'submitted_via', 100],
-  ['Rep update', 'rep_update', 260], ['Status updated', 'status_updated', 110]
+  ['Rep update', 'rep_update', 260], ['Status updated', 'status_updated', 110],
+  // v1 portal columns. Occupancy and Attribution are set by the form; the rest are yours to fill.
+  ['Occupancy', 'occupancy', 110], ['Attribution', 'attribution', 170], ['Hold reason', 'hold_reason', 170],
+  ['Needs', 'needs', 240], ['Docs folder', 'docs_folder', 160],
+  ['Tier', 'tier', 60], ['Business purpose', 'bp_verified', 90], ['Docs complete', 'docs_complete', 90],
+  ['Fee collected (client)', 'fee_client', 120], ['Fee from lender', 'fee_lender', 110], ['Fee collected date', 'fee_date', 110], ['Client refund date', 'refund_date', 110]
 ];
-const REP_COLUMNS = ['Rep ID', 'Name', 'Company', 'Email', 'Phone', 'Ref code', 'Parent rep ID', 'Status', 'Key hash', 'Key issued', 'Created', 'Notes'];
+const REP_COLUMNS = ['Rep ID', 'Name', 'Company', 'Email', 'Phone', 'Ref code', 'Parent rep ID', 'Status', 'Key hash', 'Key issued', 'Created', 'Notes',
+  'Agreement accepted', 'Agreement version', 'W-9 verified', 'ID verified', 'Bank verified', 'Docs folder'];
 const REP_STATUSES = ['Pending', 'Active', 'Paused'];
 // What a rep sees for each internal status. Lenders and internal notes are never sent to reps.
-const REP_STATUS = {'New': 'Received', 'Reviewing': 'In review', 'Need docs': 'Action needed', 'Need info': 'Action needed',
-  'Out to lenders': 'With lenders', 'Term sheet': 'Offer in', 'Closing': 'Closing', 'Closed': 'Funded', 'Dead': 'Declined'};
-const STATUSES = ['New', 'Reviewing', 'Need docs', 'Need info', 'Out to lenders', 'Term sheet', 'Closing', 'Closed', 'Dead'];
-const MONEY = ['loan_amount', 'value', 'rehab_budget', 'arv', 'existing_debt', 'borrower_equity', 'monthly_rent', 'noi', 'annual_revenue'];
+// Wording follows the Referral Partner Agreement: no lender, funding or placement language toward partners.
+const REP_STATUS = {'New': 'Received', 'Reviewing': 'In review', 'On hold': 'In review', 'Need docs': 'Action needed', 'Need info': 'Action needed',
+  'Out to lenders': 'In process', 'Term sheet': 'Terms issued', 'Closing': 'Closing', 'Closed': 'Completed', 'Dead': 'Declined'};
+const REP_STEPS = ['Received', 'In review', 'In process', 'Terms issued', 'Closing', 'Completed'];
+const STATUSES = ['New', 'Reviewing', 'On hold', 'Need docs', 'Need info', 'Out to lenders', 'Term sheet', 'Closing', 'Closed', 'Dead'];
+const MONEY = ['loan_amount', 'value', 'rehab_budget', 'arv', 'existing_debt', 'borrower_equity', 'monthly_rent', 'noi', 'annual_revenue', 'fee_client', 'fee_lender'];
 const PCT = ['ltv', 'ltc', 'arv_ltv'];
 const LABELS = {
   loan_type: {bridge: 'Bridge', dscr: 'DSCR / Rental', construction: 'Construction', fix_flip: 'Fix & Flip', commercial: 'Commercial RE', business_capital: 'Business Capital', mca: 'MCA', multifamily: 'Multifamily', const_to_perm: 'Const-to-Perm', other: 'Other'},
@@ -48,7 +56,8 @@ const LABELS = {
   close_timeline: {asap: 'ASAP', '30_days': '30 days', '60_days': '60 days', '90_plus_days': '90+ days'},
   exit_strategy: {sell: 'Sell', refi_dscr: 'Refi to DSCR', refi_conventional: 'Refi to bank/perm', hold: 'Hold'},
   fico: {lt_620: '< 620', '620_679': '620-679', '680_719': '680-719', '720_759': '720-759', '760_plus': '760+'},
-  experience: {'0': 'First deal', '1_2': '1-2 deals', '3_9': '3-9 deals', '10_plus': '10+ deals'}
+  experience: {'0': 'First deal', '1_2': '1-2 deals', '3_9': '3-9 deals', '10_plus': '10+ deals'},
+  occupancy: {investment: 'Investment', owner_occupied: 'Owner-occupied'}
 };
 
 function sheet_() {
@@ -80,7 +89,7 @@ function cell_(key, d) {
   if (v === undefined || v === null) return '';
   if (Array.isArray(v)) return v.join(', ');
   if (LABELS[key] && LABELS[key][v]) return LABELS[key][v];
-  if (key === 'received' || key === 'close_date' || key === 'status_updated') { const dt = new Date(String(v).length === 10 ? v + 'T12:00:00' : v); return isNaN(dt) ? v : dt; }
+  if (key === 'received' || key === 'close_date' || key === 'status_updated' || key === 'fee_date' || key === 'refund_date') { const dt = new Date(String(v).length === 10 ? v + 'T12:00:00' : v); return isNaN(dt) ? v : dt; }
   return v;
 }
 function toRow_(d, hdrs) { return hdrs.map(h => KEY_BY_HEADER[h] ? cell_(KEY_BY_HEADER[h], d) : ''); }
@@ -100,13 +109,13 @@ function setupFreshSheet() {
   MONEY.forEach(k => sh.getRange(2, col(k), rows).setNumberFormat('$#,##0'));
   PCT.forEach(k => sh.getRange(2, col(k), rows).setNumberFormat('0.0%'));
   sh.getRange(2, col('dscr'), rows).setNumberFormat('0.00"x"');
-  ['received', 'close_date', 'status_updated'].forEach(k => sh.getRange(2, col(k), rows).setNumberFormat('mmm d, yyyy'));
+  ['received', 'close_date', 'status_updated', 'fee_date', 'refund_date'].forEach(k => sh.getRange(2, col(k), rows).setNumberFormat('mmm d, yyyy'));
   ['notes', 'next_step', 'rep_update'].forEach(k => sh.getRange(2, col(k), rows).setWrap(true));
   sh.getRange(2, 1, rows, n).setVerticalAlignment('top');
 
   const status = sh.getRange(2, col('status'), rows);
   status.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(false).build());
-  const colors = {'New': '#FFF4CC', 'Reviewing': '#E3ECFF', 'Need docs': '#FFE3D6', 'Need info': '#FFE3D6', 'Out to lenders': '#E6DDFB', 'Term sheet': '#D9F2E4', 'Closing': '#C8EBD5', 'Closed': '#B5E1C5', 'Dead': '#E5E5E5'};
+  const colors = {'New': '#FFF4CC', 'Reviewing': '#E3ECFF', 'On hold': '#F3D6F0', 'Need docs': '#FFE3D6', 'Need info': '#FFE3D6', 'Out to lenders': '#E6DDFB', 'Term sheet': '#D9F2E4', 'Closing': '#C8EBD5', 'Closed': '#B5E1C5', 'Dead': '#E5E5E5'};
   const rules = Object.entries(colors).map(([s, bg]) => SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(s).setBackground(bg).setRanges([status]).build());
   const deadline = sh.getRange(2, col('close_date'), rows);
   rules.push(SpreadsheetApp.newConditionalFormatRule()
@@ -131,6 +140,8 @@ function repsSheet_() {
       .setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(REP_STATUSES, true).build());
     sh.hideColumns(REP_COLUMNS.indexOf('Key hash') + 1);
   }
+  const have = headers_(sh), missing = REP_COLUMNS.filter(h => have.indexOf(h) < 0);
+  if (missing.length) sh.getRange(1, have.length + 1, 1, missing.length).setValues([missing]).setFontWeight('bold').setFontColor('#E8C97A').setBackground('#121215');
   return sh;
 }
 /** All rows of a sheet as objects keyed by header, plus _row (1-based sheet row). */
@@ -164,6 +175,11 @@ function nextRepId_(reps) {
 function repByKey_(key) {
   if (!key || String(key).length < 32) return null;
   const h = hash_(key);
+  if (String(key).indexOf('s.') === 0) { // session from email sign-in
+    const sess = JSON.parse(PropertiesService.getScriptProperties().getProperty('sess_' + h) || 'null');
+    if (!sess || sess.exp < Date.now()) return null;
+    return records_(repsSheet_()).filter(r => r['Rep ID'] === sess.rep && r['Status'] === 'Active')[0] || null;
+  }
   return records_(repsSheet_()).filter(r => r['Key hash'] === h && r['Status'] === 'Active')[0] || null;
 }
 function repByCode_(code) {
@@ -172,7 +188,9 @@ function repByCode_(code) {
   return records_(repsSheet_()).filter(r => String(r['Ref code']).toLowerCase() === c && r['Status'] === 'Active')[0] || null;
 }
 function publicRep_(r) {
-  return {rep_id: r['Rep ID'], name: r['Name'], company: r['Company'], email: r['Email'], phone: r['Phone'], ref_code: r['Ref code']};
+  return {rep_id: r['Rep ID'], name: r['Name'], company: r['Company'], email: r['Email'], phone: r['Phone'], ref_code: r['Ref code'],
+    agreement_accepted: iso_(r['Agreement accepted']), agreement_version: r['Agreement version'] || '',
+    w9: yes_(r['W-9 verified']), id: yes_(r['ID verified']), bank: yes_(r['Bank verified']), payout_ready: repReady_(r)};
 }
 
 /* ---------- web app ---------- */
@@ -186,11 +204,17 @@ function doPost(e) {
     const a = p.action || 'submit';
     if (a === 'submit') return json_(submit_(p));
     if (a === 'join') return json_(join_(p));
+    if (a === 'login_start') return json_(loginStart_(p));
+    if (a === 'login_verify') return json_(loginVerify_(p));
     const rep = repByKey_(p.key);
     if (!rep) return json_({ok: false, error: 'invalid_key'});
-    if (a === 'me') return json_({ok: true, rep: publicRep_(rep), portal_url: PORTAL_URL, form_url: FORM_URL});
+    if (a === 'me') return json_({ok: true, rep: publicRep_(rep), portal_url: PORTAL_URL, form_url: FORM_URL, terms: publicTerms_()});
     if (a === 'pipeline') return json_(pipeline_(rep));
     if (a === 'referrals') return json_(referrals_(rep));
+    if (a === 'wallet') return json_(wallet_(rep));
+    if (a === 'upload') return json_(upload_(rep, p));
+    if (a === 'accept_agreement') return json_(acceptAgreement_(rep));
+    if (a === 'signout') return json_(signout_(p.key));
     return json_({ok: false, error: 'unknown_action'});
   } catch (err) {
     console.error(err);
@@ -219,13 +243,17 @@ function submit_(p) {
     if (ref) { d.referred_by = ref['Rep ID']; d.submitted_via = 'Referral link'; }
   }
   if (!d.iso_email) return {ok: false, error: 'missing required fields'};
+  ['attribution', 'hold_reason', 'needs', 'docs_folder', 'tier', 'bp_verified', 'docs_complete', 'fee_client', 'fee_lender', 'fee_date', 'refund_date'].forEach(k => { delete d[k]; });
   const sh = sheet_();
   const hdrs = ensureHeaders_(sh);
+  d.attribution = attribution_(d, records_(sh));
+  if (d.occupancy === 'owner_occupied') d.hold_reason = 'Owner-occupied: route to residential partner. No referral fee.';
   sh.appendRow(toRow_(d, hdrs));
   const row = sh.getLastRow();
-  let who = '';
-  if (d.rep_id) who = '\nPortal rep: ' + d.rep_id + (d.parent_rep_id ? ' (brought on by ' + d.parent_rep_id + ')' : '');
-  else if (d.referred_by) who = '\nReferred by: ' + d.referred_by;
+  logEvent_(d.deal_id, 'Received', d.submitted_via === 'Portal' ? 'Submitted in the portal' : 'Submitted on the deal form');
+  let who = '\nAttribution: ' + d.attribution;
+  if (d.rep_id) who += '\nPortal rep: ' + d.rep_id + (d.parent_rep_id ? ' (brought on by ' + d.parent_rep_id + ')' : '');
+  else if (d.referred_by) who += '\nReferred by: ' + d.referred_by;
   try {
     MailApp.sendEmail({to: NOTIFY_TO, replyTo: d.iso_email, subject: p.subject || ('New deal ' + d.deal_id),
       body: (p.deal_sheet || JSON.stringify(d, null, 2)) + who + '\n\nCRM row ' + row + ': ' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
@@ -240,15 +268,18 @@ function pipeline_(rep) {
   const id = rep['Rep ID'];
   const deals = records_(sheet_());
   const names = {}; records_(repsSheet_()).forEach(r => { names[r['Rep ID']] = r['Name']; });
+  const events = eventsByDeal_();
   const base = r => ({deal_id: r['Deal ID'], received: iso_(r['Received']), product: r['Product'], amount: num_(r['Loan amount']),
-    state: r['State'], status: REP_STATUS[r['Status']] || 'Received', status_updated: iso_(r['Status updated'] || r['Received'])});
+    state: r['State'], status: repStatus_(r), status_updated: iso_(r['Status updated'] || r['Received'])});
   const mine = deals.filter(r => r['Rep ID'] === id).map(r => Object.assign(base(r), {
-    purpose: r['Purpose'], city: r['City'], borrower: r['Borrower'], rep_update: r['Rep update'] || ''}));
+    purpose: r['Purpose'], city: r['City'], borrower: r['Borrower'], rep_update: r['Rep update'] || '',
+    needs: needsList_(r['Needs']), uploads: uploadsFor_(r['Deal ID']), flag: partnerFlag_(r),
+    timeline: timeline_(r, events[r['Deal ID']] || [])}));
   // Downline: status only. No borrower, address, financials, lender or notes.
   const downline = deals.filter(r => r['Rep ID'] !== id && (r['Parent rep ID'] === id || r['Referred by'] === id)).map(r => Object.assign(base(r), {
     from: r['Rep ID'] ? (names[r['Rep ID']] || r['Rep ID']) : (r['ISO'] || 'Referral link')}));
   const byDate = (a, b) => String(b.received).localeCompare(String(a.received));
-  return {ok: true, mine: mine.sort(byDate), downline: downline.sort(byDate)};
+  return {ok: true, mine: mine.sort(byDate), downline: downline.sort(byDate), steps: REP_STEPS};
 }
 
 function referrals_(rep) {
@@ -257,10 +288,11 @@ function referrals_(rep) {
   const subs = records_(repsSheet_()).filter(r => r['Parent rep ID'] === id).map(r => {
     const theirs = deals.filter(d => d['Rep ID'] === r['Rep ID']);
     return {name: r['Name'], company: r['Company'], status: r['Status'], joined: iso_(r['Created']),
-      deals: theirs.length, funded: theirs.filter(d => d['Status'] === 'Closed').length};
+      deals: theirs.length, completed: theirs.filter(d => d['Status'] === 'Closed').length};
   });
   const oneOff = deals.filter(d => d['Referred by'] === id && !d['Rep ID']).length;
-  return {ok: true, ref_code: rep['Ref code'], join_url: PORTAL_URL + '#join=' + rep['Ref code'],
+  const t = publicTerms_();
+  return {ok: true, override_pct: t.override_pct, ref_code: rep['Ref code'], join_url: PORTAL_URL + '#join=' + rep['Ref code'],
     deal_url: FORM_URL + '?ref=' + rep['Ref code'], subs: subs, referral_link_deals: oneOff};
 }
 
@@ -297,7 +329,10 @@ function onOpen() {
     .addItem('Approve selected rep and send link', 'menuApproveSelected')
     .addItem('Issue new link for selected rep', 'menuReissueSelected')
     .addSeparator()
-    .addItem('Turn on status-change tracking', 'installStatusTrigger')
+    .addItem('Recalculate partner payouts', 'menuRecalcPayouts')
+    .addItem('Open payout settings', 'menuSettings')
+    .addSeparator()
+    .addItem('Turn on status-change tracking and emails', 'installStatusTrigger')
     .addToUi();
 }
 
@@ -364,19 +399,33 @@ function installStatusTrigger() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'onDealEdit').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('onDealEdit').forSpreadsheet(ss).onEdit().create();
-  ensureHeaders_(sheet_()); repsSheet_();
-  SpreadsheetApp.getUi().alert('Done. When you change a deal\'s Status or Rep update, the rep\'s portal shows it with a fresh date.');
+  ensureHeaders_(sheet_()); repsSheet_(); settings_(); timelineSheet_(); uploadsSheet_(); payoutsSheet_();
+  SpreadsheetApp.getUi().alert('Done. When you change a deal\'s Status, Rep update or Needs, the partner\'s portal updates and (if notify_partners is Yes in Settings) they get an email. Fee columns recalculate payouts.');
 }
-/** Stamps "Status updated" when Status or Rep update changes. Reps see the mapped status and your Rep update text. */
+/** Stamps "Status updated", logs the partner-facing timeline, emails the partner, and recalculates payouts when fee columns change. */
 function onDealEdit(e) {
   const sh = e.range.getSheet();
   if (sh.getName() !== SHEET_NAME || e.range.getRow() < 2) return;
   const h = headers_(sh);
-  const watch = [h.indexOf('Status') + 1, h.indexOf('Rep update') + 1];
   const c1 = e.range.getColumn(), c2 = c1 + e.range.getNumColumns() - 1;
-  if (!watch.some(c => c >= c1 && c <= c2)) return;
-  const su = h.indexOf('Status updated') + 1; if (!su) return;
-  sh.getRange(e.range.getRow(), su, e.range.getNumRows(), 1).setValue(new Date());
+  const hit = name => { const c = h.indexOf(name) + 1; return c && c >= c1 && c <= c2; };
+  if (hit('Status') || hit('Rep update') || hit('Needs')) {
+    const su = h.indexOf('Status updated') + 1;
+    if (su) sh.getRange(e.range.getRow(), su, e.range.getNumRows(), 1).setValue(new Date());
+  }
+  const single = e.range.getNumRows() === 1 && e.range.getNumColumns() === 1;
+  if (single && (hit('Status') || hit('Needs'))) {
+    const row = records_(sh).filter(r => r._row === e.range.getRow())[0];
+    if (row) {
+      const before = hit('Status') ? REP_STATUS[e.oldValue] || 'Received' : null;
+      const now = repStatus_(row);
+      if (hit('Status') && before !== now) { logEvent_(row['Deal ID'], now, ''); notifyPartner_(row, now); }
+      if (hit('Needs') && String(e.value || '').trim() && needsList_(row['Needs']).length) notifyPartner_(row, 'Action needed');
+    }
+  }
+  if (['Fee collected (client)', 'Fee from lender', 'Fee collected date', 'Client refund date', 'Tier', 'Business purpose', 'Docs complete', 'Attribution', 'Hold reason', 'Occupancy'].some(hit)) {
+    try { recalcPayouts_(); } catch (err) { console.error(err); }
+  }
 }
 
 /**
@@ -384,3 +433,334 @@ function onDealEdit(e) {
  * email before the form existed. It is left out of this public repo because it holds
  * borrower details. Deal data lives only in the private CRM Sheet.
  */
+
+/* =====================================================================
+ * Portal v1: settings, attribution, timeline, uploads, payouts, sign-in.
+ * Payout rules follow the Independent Referral Partner Agreement:
+ *   6.2  pay on consulting fees actually collected (fee_basis = client_collected)
+ *   1.5  24-month attribution lock (Existing Account)
+ *   6.3  Net 15 after the trigger; 6.4 90-day clawback; 6.5 W-9/W-8 before payment
+ *   Sch. A  tiers 10/15/20%, single payout per referred Client
+ * Every rule is a row in the Settings tab, so a signed amendment is a settings change, not a rebuild.
+ * ===================================================================== */
+
+const SETTINGS_SHEET = 'Settings', TIMELINE_SHEET = 'Timeline', UPLOADS_SHEET = 'Uploads', PAYOUTS_SHEET = 'Payouts';
+const SETTING_DEFAULTS = [
+  ['fee_basis', 'client_collected', 'client_collected = pay only on consulting fees the client paid DOL (Agreement 6.2 as signed). all_gross = also count fees from lending partners (only after counsel signs off on an amended 6.2).'],
+  ['tier_1_pct', 10, 'Schedule A Tier 1, Referral only. % of the fee basis.'],
+  ['tier_2_pct', 15, 'Schedule A Tier 2, Qualified introduction.'],
+  ['tier_3_pct', 20, 'Schedule A Tier 3, Full facilitation.'],
+  ['default_tier', 1, 'Tier used when a deal\'s Tier cell is blank.'],
+  ['payout_per', 'client', 'client = one payout per referred client (Schedule A). deal = every deal with a collected fee pays.'],
+  ['referral_override_pct', 0, '% paid to the partner who brought on the submitting partner. The current agreement has no such fee: keep 0 until Schedule A is amended.'],
+  ['attribution_lock_months', 24, 'Agreement 1.5: a client registered by another partner within this many months is an Existing Account.'],
+  ['net_days', 15, 'Agreement 6.3: days after the fee is collected before a payout is due.'],
+  ['clawback_days', 90, 'Agreement 6.4: a client refund within this many days of collection reverses the payout.'],
+  ['require_tax_docs', 'Yes', 'Yes = no payout until the partner accepted the agreement and W-9, ID and bank are marked verified on the Reps tab.'],
+  ['notify_partners', 'Yes', 'Yes = email portal partners when a deal\'s status changes or Needs is filled in.'],
+  ['agreement_version', '2026', 'Version partners accept in the portal.']
+];
+
+function tab_(name, headers) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setFontColor('#E8C97A').setBackground('#121215');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function settings_() {
+  const sh = tab_(SETTINGS_SHEET, ['Setting', 'Value', 'What it does']);
+  const have = {}; records_(sh).forEach(r => { have[String(r['Setting']).trim()] = r['Value']; });
+  const add = SETTING_DEFAULTS.filter(d => !(d[0] in have));
+  if (add.length) { sh.getRange(sh.getLastRow() + 1, 1, add.length, 3).setValues(add); sh.setColumnWidth(3, 520); }
+  const out = {}; SETTING_DEFAULTS.forEach(d => { out[d[0]] = d[0] in have && have[d[0]] !== '' ? have[d[0]] : d[1]; });
+  ['tier_1_pct', 'tier_2_pct', 'tier_3_pct', 'default_tier', 'referral_override_pct', 'attribution_lock_months', 'net_days', 'clawback_days']
+    .forEach(k => { out[k] = num_(out[k]) || 0; });
+  out.fee_basis = String(out.fee_basis).trim() === 'all_gross' ? 'all_gross' : 'client_collected';
+  out.payout_per = String(out.payout_per).trim() === 'deal' ? 'deal' : 'client';
+  return out;
+}
+function publicTerms_() {
+  const S = settings_();
+  return {fee_basis: S.fee_basis, tiers: [S.tier_1_pct, S.tier_2_pct, S.tier_3_pct], payout_per: S.payout_per,
+    override_pct: S.referral_override_pct, lock_months: S.attribution_lock_months, net_days: S.net_days,
+    clawback_days: S.clawback_days, agreement_version: String(S.agreement_version), require_tax_docs: yes_(S.require_tax_docs)};
+}
+
+function yes_(v) { return v === true || /^(y|yes|true|x|✓|verified)$/i.test(String(v || '').trim()); }
+function repReady_(r) { return !!r['Agreement accepted'] && yes_(r['W-9 verified']) && yes_(r['ID verified']) && yes_(r['Bank verified']); }
+function needsList_(v) { return String(v || '').split(/\n|;|•/).map(x => x.trim()).filter(Boolean); }
+function repStatus_(r) {
+  const base = REP_STATUS[r['Status']] || 'Received';
+  return needsList_(r['Needs']).length && base !== 'Completed' && base !== 'Declined' ? 'Action needed' : base;
+}
+/** What the partner may see about attribution. Never names the other partner. */
+function partnerFlag_(r) {
+  const a = String(r['Attribution'] || ''), hold = String(r['Hold reason'] || '');
+  if (/^Self-referral/.test(a)) return 'Not eligible for a referral fee: you are listed as the borrower.';
+  if (/^Existing Account/.test(a)) return 'This client was registered earlier. DOL will confirm attribution in writing within 10 business days.';
+  if (/^Owner-occupied/.test(hold) || String(r['Occupancy']) === 'Owner-occupied') return 'Owner-occupied: routed to a residential partner. Not eligible for a referral fee.';
+  return '';
+}
+
+/* ---------- attribution (Agreement 1.5 and 5.2) ---------- */
+
+function norm_(s) {
+  return String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\b(llc|inc|corp|corporation|co|ltd|lp|llp|the|holdings?|group|investments?|properties|capital)\b/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function normAddr_(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\b(street|st|avenue|ave|road|rd|drive|dr|boulevard|blvd|lane|ln|court|ct|place|pl)\b/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function attribution_(d, rows) {
+  const S = settings_();
+  const iso = norm_(d.iso_name), co = norm_(d.iso_company), bor = norm_(d.borrower_name);
+  if (bor && ((iso.split(' ').length >= 2 && bor.indexOf(iso) >= 0) || (co && co === bor))) return 'Self-referral: partner is the borrower (no fee)';
+  const addr = normAddr_(d.property_address), cutoff = Date.now() - S.attribution_lock_months * 30.44 * 864e5;
+  const mine = String(d.iso_email || '').toLowerCase();
+  const prior = rows.filter(r => {
+    const t = new Date(r['Received']).getTime();
+    if (isNaN(t) || t < cutoff) return false;
+    const sameClient = bor && norm_(r['Borrower']) === bor;
+    const sameAddr = addr && addr.length > 4 && normAddr_(r['Address']) === addr;
+    return sameClient || sameAddr;
+  });
+  if (!prior.length) return 'New registration';
+  const other = prior.filter(r => String(r['ISO email']).toLowerCase() !== mine && (!d.rep_id || r['Rep ID'] !== d.rep_id));
+  if (!other.length) return 'Repeat client (same partner)';
+  const first = other.sort((a, b) => new Date(a['Received']) - new Date(b['Received']))[0];
+  return 'Existing Account: registered by ' + (first['ISO'] || 'another partner') + ' on ' +
+    Utilities.formatDate(new Date(first['Received']), Session.getScriptTimeZone(), 'MMM d, yyyy') + ' (' + first['Deal ID'] + '). Confirm in writing within 10 business days.';
+}
+
+/* ---------- timeline ---------- */
+
+function timelineSheet_() { return tab_(TIMELINE_SHEET, ['Time', 'Deal ID', 'Status', 'Note']); }
+function logEvent_(dealId, status, note) { if (dealId) timelineSheet_().appendRow([new Date(), dealId, status, note || '']); }
+function eventsByDeal_() {
+  const out = {};
+  records_(timelineSheet_()).forEach(r => { (out[r['Deal ID']] = out[r['Deal ID']] || []).push({t: iso_(r['Time']), status: r['Status'], note: r['Note'] || ''}); });
+  return out;
+}
+function timeline_(r, evs) {
+  const list = evs.slice().sort((a, b) => String(a.t).localeCompare(String(b.t)));
+  if (!list.length || list[0].status !== 'Received') list.unshift({t: iso_(r['Received']), status: 'Received', note: ''});
+  const cur = repStatus_(r);
+  if (list[list.length - 1].status !== cur) list.push({t: iso_(r['Status updated'] || r['Received']), status: cur, note: ''});
+  return list;
+}
+function notifyPartner_(row, status) {
+  const S = settings_();
+  if (!yes_(S.notify_partners) || !row['Rep ID']) return; // portal partners only; email-only ISOs are handled by hand
+  const rep = records_(repsSheet_()).filter(r => r['Rep ID'] === row['Rep ID'])[0];
+  if (!rep || !rep['Email']) return;
+  const needs = needsList_(row['Needs']);
+  try {
+    MailApp.sendEmail({to: rep['Email'], replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions',
+      subject: row['Deal ID'] + ': ' + status,
+      body: 'Hi ' + String(rep['Name']).split(' ')[0] + ',\n\n' + row['Deal ID'] + ' (' + (row['Product'] || 'deal') + (row['City'] ? ', ' + row['City'] : '') + ') is now: ' + status + '.\n' +
+        (row['Rep update'] ? '\n' + row['Rep update'] + '\n' : '') +
+        (needs.length ? '\nWhat we need:\n- ' + needs.join('\n- ') + '\n\nUpload it in your portal.\n' : '') +
+        '\n' + PORTAL_URL + '\n\nDOL Capital Solutions'});
+  } catch (err) { console.error(err); }
+}
+
+/* ---------- uploads: files go to a private Drive folder per partner and deal ---------- */
+
+const UPLOAD_KINDS = {deal: 'Deal document', w9: 'W-9 / W-8', id: 'Government ID', bank: 'Bank details (voided check or bank letter)'};
+const UPLOAD_MIME = /^(application\/pdf|image\/(png|jpe?g|heic|heif|webp)|application\/(msword|vnd\.openxmlformats-officedocument\.[a-z.]+|vnd\.ms-excel)|text\/csv)$/;
+function uploadsSheet_() { return tab_(UPLOADS_SHEET, ['Time', 'Rep ID', 'Deal ID', 'Kind', 'Need', 'File', 'URL']); }
+function uploadsFor_(dealId) {
+  return records_(uploadsSheet_()).filter(r => r['Deal ID'] === dealId).map(r => ({t: iso_(r['Time']), need: r['Need'] || '', file: r['File']}));
+}
+function folder_(parent, name) { const it = parent.getFoldersByName(name); return it.hasNext() ? it.next() : parent.createFolder(name); }
+function uploadRoot_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('UPLOAD_ROOT');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (_) {} }
+  const f = DriveApp.createFolder('DOL Portal Uploads');
+  props.setProperty('UPLOAD_ROOT', f.getId());
+  return f;
+}
+function upload_(rep, p) {
+  const kind = UPLOAD_KINDS[p.kind] ? p.kind : '';
+  const name = String(p.name || 'file').replace(/[^\w .()-]/g, '_').slice(0, 120);
+  const mime = String(p.mime || '');
+  if (!kind || !p.data) return {ok: false, error: 'bad_request'};
+  if (!UPLOAD_MIME.test(mime)) return {ok: false, error: 'file_type'};
+  if (String(p.data).length > 14e6) return {ok: false, error: 'too_big'}; // about 10 MB
+  const repFolder = folder_(uploadRoot_(), rep['Rep ID'] + ' ' + rep['Name']);
+  let target, deal = null;
+  if (kind === 'deal') {
+    const sh = sheet_();
+    deal = records_(sh).filter(r => r['Deal ID'] === p.deal_id && r['Rep ID'] === rep['Rep ID'])[0];
+    if (!deal) return {ok: false, error: 'not_your_deal'};
+    target = folder_(repFolder, deal['Deal ID']);
+    if (!deal['Docs folder']) setCells_(sh, deal._row, {'Docs folder': target.getUrl()});
+  } else {
+    target = folder_(repFolder, 'Partner documents');
+    const rs = repsSheet_(); const me = records_(rs).filter(r => r['Rep ID'] === rep['Rep ID'])[0];
+    if (me && !me['Docs folder']) setCells_(rs, me._row, {'Docs folder': repFolder.getUrl()});
+  }
+  const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HHmm');
+  const file = target.createFile(Utilities.newBlob(Utilities.base64Decode(p.data), mime, stamp + ' ' + (kind === 'deal' ? '' : p.kind.toUpperCase() + ' ') + name));
+  const need = String(p.need || '').slice(0, 200);
+  uploadsSheet_().appendRow([new Date(), rep['Rep ID'], deal ? deal['Deal ID'] : '', UPLOAD_KINDS[kind], need, file.getName(), file.getUrl()]);
+  try {
+    MailApp.sendEmail({to: NOTIFY_TO, subject: 'Upload from ' + rep['Name'] + ': ' + (deal ? deal['Deal ID'] : UPLOAD_KINDS[kind]),
+      body: rep['Name'] + ' (' + rep['Rep ID'] + ') uploaded ' + file.getName() + (need ? '\nFor: ' + need : '') + '\n' + file.getUrl() +
+        (kind === 'deal' ? '\n\nWhen it checks out, delete the item from the deal\'s Needs cell.' : '\n\nWhen it checks out, mark ' + {w9: 'W-9', id: 'ID', bank: 'Bank'}[kind] + ' verified = Yes on the Reps tab.')});
+  } catch (err) { console.error(err); }
+  return {ok: true, file: file.getName()};
+}
+
+/* ---------- agreement acceptance ---------- */
+
+function acceptAgreement_(rep) {
+  const S = settings_(), sh = repsSheet_();
+  setCells_(sh, rep._row, {'Agreement accepted': new Date(), 'Agreement version': String(S.agreement_version)});
+  try { MailApp.sendEmail({to: NOTIFY_TO, subject: rep['Name'] + ' accepted the Referral Partner Agreement (' + S.agreement_version + ')',
+    body: 'Recorded on the Reps tab. Keep the countersigned copy on file.'}); } catch (err) { console.error(err); }
+  return {ok: true, rep: publicRep_(records_(sh).filter(r => r._row === rep._row)[0])};
+}
+
+/* ---------- payouts ---------- */
+
+const PAYOUT_COLUMNS = ['Payout ID', 'Rep ID', 'Partner', 'Type', 'Deal ID', 'Client', 'Product', 'Fee basis', 'Rate', 'Amount', 'Status', 'Reason',
+  'Fee collected date', 'Payable date', 'Paid date', 'Paid ref', 'Admin note'];
+const PAYOUT_MANUAL = ['Paid date', 'Paid ref', 'Admin note'];
+function payoutsSheet_() { return tab_(PAYOUTS_SHEET, PAYOUT_COLUMNS); }
+
+/** Why a deal earns nothing, or '' if it can earn. */
+function gate_(d) {
+  const a = String(d['Attribution'] || ''), hold = String(d['Hold reason'] || '').trim();
+  if (/^Self-referral/.test(a)) return 'Self-referral: partner is the borrower';
+  if (/^Existing Account/.test(a)) return 'Existing Account (Agreement 1.5)';
+  if (hold) return 'On hold: ' + hold;
+  if (String(d['Occupancy']) === 'Owner-occupied') return 'Owner-occupied: not a business-purpose loan';
+  const product = String(d['Product'] || ''), asset = String(d['Asset'] || '');
+  const dwelling = !/^(Business Capital|MCA)$/.test(product) && /^(SFR|2.4 Unit)$/i.test(asset.trim());
+  if (dwelling && !(yes_(d['Business purpose']) && yes_(d['Docs complete']))) return '1-4 unit home: mark Business purpose and Docs complete Yes once documented';
+  return '';
+}
+
+function recalcPayouts_() {
+  const S = settings_(), sh = payoutsSheet_();
+  const reps = {}, byEmail = {};
+  records_(repsSheet_()).forEach(r => { reps[r['Rep ID']] = r; if (r['Email']) byEmail[String(r['Email']).toLowerCase()] = r; });
+  const keep = {}; records_(sh).forEach(r => { keep[r['Payout ID']] = r; });
+  const deals = records_(sheet_()).filter(d => d['Fee collected date'] && !isNaN(new Date(d['Fee collected date'])))
+    .sort((a, b) => new Date(a['Fee collected date']) - new Date(b['Fee collected date']));
+  const seen = {}, out = [], now = new Date();
+  deals.forEach(d => {
+    const rep = reps[d['Rep ID']] || byEmail[String(d['ISO email'] || '').toLowerCase()] || null;
+    const partnerKey = rep ? rep['Rep ID'] : String(d['ISO email'] || d['ISO'] || '').toLowerCase();
+    const feeClient = num_(d['Fee collected (client)']) || 0, feeLender = num_(d['Fee from lender']) || 0;
+    const basis = feeClient + (S.fee_basis === 'all_gross' ? feeLender : 0);
+    let reason = gate_(d);
+    if (!reason && basis <= 0) reason = feeLender > 0 ? 'Fee came from a lending partner; current terms pay on client-collected fees only (6.2)' : 'No consulting fee collected';
+    if (!reason && S.payout_per === 'client') {
+      const k = partnerKey + '|' + (norm_(d['Borrower']) || d['Deal ID']);
+      if (seen[k]) reason = 'One payout per client (Schedule A): paid on ' + seen[k]; else seen[k] = d['Deal ID'];
+    }
+    const tier = Math.min(3, Math.max(1, parseInt(String(d['Tier']).replace(/\D/g, ''), 10) || S.default_tier || 1));
+    const feeDate = new Date(d['Fee collected date']), payable = new Date(feeDate.getTime() + S.net_days * 864e5);
+    const refund = d['Client refund date'] ? new Date(d['Client refund date']) : null;
+    const refunded = refund && !isNaN(refund) && refund - feeDate <= S.clawback_days * 864e5;
+    const line = (type, repRow, pct) => {
+      const id = d['Deal ID'] + (type === 'Personal' ? '-P' : '-R');
+      const m = keep[id] || {};
+      const amount = reason ? 0 : Math.round(basis * pct) / 100;
+      let status;
+      if (!amount) status = 'Not payable';
+      else if (refunded) status = m['Paid date'] ? 'Clawback' : 'Cancelled';
+      else if (m['Paid date']) status = 'Paid';
+      else if (!repRow) status = 'Needs portal account';
+      else if (yes_(S.require_tax_docs) && !repReady_(repRow)) status = 'On hold: partner documents';
+      else status = now >= payable ? 'Payable' : 'Pending';
+      out.push({'Payout ID': id, 'Rep ID': repRow ? repRow['Rep ID'] : '', 'Partner': repRow ? repRow['Name'] : (d['ISO'] || ''), 'Type': type,
+        'Deal ID': d['Deal ID'], 'Client': d['Borrower'] || '', 'Product': d['Product'] || '', 'Fee basis': basis, 'Rate': pct / 100,
+        'Amount': status === 'Cancelled' ? 0 : amount, 'Status': status, 'Reason': reason || (type === 'Referral' ? 'Override on ' + (rep ? rep['Name'] : '') : 'Tier ' + tier),
+        'Fee collected date': feeDate, 'Payable date': payable, 'Paid date': m['Paid date'] || '', 'Paid ref': m['Paid ref'] || '', 'Admin note': m['Admin note'] || ''});
+    };
+    line('Personal', rep, S['tier_' + tier + '_pct']);
+    const parent = rep && rep['Parent rep ID'] ? reps[rep['Parent rep ID']] : null;
+    if (parent && S.referral_override_pct > 0) line('Referral', parent, S.referral_override_pct);
+  });
+  // Rows that were paid by hand but no longer compute (deal edited) are kept so nothing paid disappears.
+  Object.keys(keep).forEach(id => { if (keep[id]['Paid date'] && !out.some(o => o['Payout ID'] === id)) { const r = Object.assign({}, keep[id]); delete r._row; r['Status'] = 'Paid (review: deal changed)'; out.push(r); } });
+  sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), PAYOUT_COLUMNS.length).clearContent();
+  if (out.length) {
+    sh.getRange(2, 1, out.length, PAYOUT_COLUMNS.length).setValues(out.map(o => PAYOUT_COLUMNS.map(h => o[h] === undefined ? '' : o[h])));
+    sh.getRange(2, PAYOUT_COLUMNS.indexOf('Fee basis') + 1, out.length, 1).setNumberFormat('$#,##0.00');
+    sh.getRange(2, PAYOUT_COLUMNS.indexOf('Amount') + 1, out.length, 1).setNumberFormat('$#,##0.00');
+    sh.getRange(2, PAYOUT_COLUMNS.indexOf('Rate') + 1, out.length, 1).setNumberFormat('0%');
+  }
+  return out;
+}
+
+function wallet_(rep) {
+  const rows = recalcPayouts_().filter(r => r['Rep ID'] === rep['Rep ID']);
+  const items = rows.map(r => ({id: r['Payout ID'], type: r['Type'], deal_id: r['Deal ID'], product: r['Product'],
+    client: r['Type'] === 'Personal' ? r['Client'] : '', // referral lines never show the other partner's client
+    basis: r['Fee basis'], rate: r['Rate'], amount: num_(r['Amount']) || 0, status: r['Status'], reason: r['Type'] === 'Personal' ? r['Reason'] : '',
+    collected: iso_(r['Fee collected date']), payable: iso_(r['Payable date']), paid: iso_(r['Paid date'])}));
+  const sum = (list, pred) => Math.round(list.filter(pred).reduce((s, i) => s + i.amount, 0) * 100) / 100;
+  const totals = list => ({
+    paid: sum(list, i => i.status === 'Paid'),
+    payable: sum(list, i => i.status === 'Payable'),
+    pending: sum(list, i => i.status === 'Pending' || /^On hold/.test(i.status)),
+    clawback: sum(list, i => i.status === 'Clawback'),
+    earned: sum(list, i => /^(Paid|Payable|Pending|On hold)/.test(i.status)) - sum(list, i => i.status === 'Clawback')});
+  return {ok: true, terms: publicTerms_(), rep: publicRep_(rep), items: items,
+    totals: {personal: totals(items.filter(i => i.type === 'Personal')), referral: totals(items.filter(i => i.type === 'Referral')), all: totals(items)}};
+}
+
+/* ---------- sign in with an emailed code (the private link still works) ---------- */
+
+function loginStart_(p) {
+  const email = String(p.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return {ok: false, error: 'email'};
+  const cache = CacheService.getScriptCache(), h = hash_(email);
+  const rep = records_(repsSheet_()).filter(r => String(r['Email']).toLowerCase() === email && r['Status'] === 'Active')[0];
+  if (rep && !cache.get('lc_cool_' + h)) {
+    const code = String(100000 + Math.floor(Math.random() * 900000));
+    cache.put('lc_' + h, JSON.stringify({h: hash_(code), n: 0}), 600);
+    cache.put('lc_cool_' + h, '1', 60);
+    try {
+      MailApp.sendEmail({to: email, replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions', subject: 'Your portal code: ' + code,
+        body: 'Your DOL Capital Solutions portal sign-in code is ' + code + '. It expires in 10 minutes.\n\nIf you did not ask for it, ignore this email.'});
+    } catch (err) { console.error(err); }
+  }
+  return {ok: true}; // same answer whether or not the email is on file
+}
+function loginVerify_(p) {
+  const email = String(p.email || '').trim().toLowerCase(), code = String(p.code || '').replace(/\D/g, '');
+  const cache = CacheService.getScriptCache(), h = hash_(email);
+  const entry = JSON.parse(cache.get('lc_' + h) || 'null');
+  if (!entry) return {ok: false, error: 'expired'};
+  if (entry.n >= 5) { cache.remove('lc_' + h); return {ok: false, error: 'too_many'}; }
+  if (hash_(code) !== entry.h) { entry.n++; cache.put('lc_' + h, JSON.stringify(entry), 600); return {ok: false, error: 'bad_code'}; }
+  cache.remove('lc_' + h);
+  const rep = records_(repsSheet_()).filter(r => String(r['Email']).toLowerCase() === email && r['Status'] === 'Active')[0];
+  if (!rep) return {ok: false, error: 'expired'};
+  const key = 's.' + newKey_();
+  PropertiesService.getScriptProperties().setProperty('sess_' + hash_(key), JSON.stringify({rep: rep['Rep ID'], exp: Date.now() + 90 * 864e5}));
+  return {ok: true, key: key};
+}
+function signout_(key) {
+  if (String(key || '').indexOf('s.') === 0) PropertiesService.getScriptProperties().deleteProperty('sess_' + hash_(key));
+  return {ok: true};
+}
+
+/* ---------- menu actions ---------- */
+
+function menuRecalcPayouts() {
+  const n = recalcPayouts_().length;
+  SpreadsheetApp.getActiveSpreadsheet().getSheetByName(PAYOUTS_SHEET).activate();
+  SpreadsheetApp.getUi().alert(n + ' payout line(s) recalculated. To record a payment, fill Paid date (and Paid ref) on the Payouts tab.');
+}
+function menuSettings() { settings_(); SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SETTINGS_SHEET).activate(); }

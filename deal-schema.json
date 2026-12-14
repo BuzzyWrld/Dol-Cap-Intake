@@ -138,6 +138,14 @@
         "hold"
       ]
     },
+    "occupancy": {
+      "type": "string",
+      "enum": [
+        "investment",
+        "owner_occupied"
+      ],
+      "description": "Required for real-estate loans. investment = non-owner-occupied / business purpose. owner_occupied = borrower or a guarantor will live there (routed to a residential partner)."
+    },
     "borrower_name": {
       "type": "string",
       "description": "Borrower or borrowing entity."
