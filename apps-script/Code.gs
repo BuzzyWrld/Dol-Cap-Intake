@@ -12,7 +12,14 @@
  */
 
 // Extra inboxes go in Project Settings > Script properties > NOTIFY_EXTRA (comma separated), never in this public file.
-const NOTIFY_TO = (() => { let x = ''; try { x = PropertiesService.getScriptProperties().getProperty('NOTIFY_EXTRA') || ''; } catch (_) {} return ['contact@dolcapsolutions.com', x].filter(Boolean).join(','); })();
+/** Who gets deal, signup, upload and payout alerts: Settings tab > alert_emails (comma separated), plus Script property NOTIFY_EXTRA. */
+function notifyTo_() {
+  let list = '';
+  try { list = String(settings_().alert_emails || ''); } catch (_) {}
+  try { list += ',' + (PropertiesService.getScriptProperties().getProperty('NOTIFY_EXTRA') || ''); } catch (_) {}
+  const seen = {}, out = list.split(/[,;\s]+/).map(x => x.trim().toLowerCase()).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x) && !seen[x] && (seen[x] = 1));
+  return (out.length ? out : ['contact@dolcapsolutions.com']).join(',');
+}
 const SHEET_NAME = 'Deals';
 const REPS_SHEET = 'Reps';
 const PORTAL_URL = 'https://intake.dolcapsolutions.com/portal';
@@ -271,7 +278,7 @@ function submit_(p) {
   if (d.rep_id) who += '\nPortal rep: ' + d.rep_id + (d.parent_rep_id ? ' (brought on by ' + d.parent_rep_id + ')' : '');
   else if (d.referred_by) who += '\nReferred by: ' + d.referred_by;
   try {
-    MailApp.sendEmail({to: NOTIFY_TO, replyTo: d.iso_email, subject: dealSubject_(d),
+    MailApp.sendEmail({to: notifyTo_(), replyTo: d.iso_email, subject: dealSubject_(d),
       body: (p.deal_sheet || JSON.stringify(d, null, 2)) + who + '\n\nCRM row ' + row + ': ' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
   } catch (mailErr) { console.error(mailErr); }
   if (!d.rep_id && yes_(settings_().email_iso_receipt) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.iso_email)) && onceFor_('rc_' + hash_(String(d.iso_email).toLowerCase()), 21600) && budget_('receipt', 25)) {
@@ -334,7 +341,7 @@ function join_(p) {
     'Status': 'Pending', 'Created': new Date(), 'Notes': 'Joined via ' + parent['Name'] + "'s link"};
   sh.appendRow(safeRow_(headers_(sh).map(h => row[h] !== undefined ? row[h] : '')));
   try {
-    MailApp.sendEmail({to: NOTIFY_TO, subject: 'New ISO signup: ' + name + ' (via ' + parent['Name'] + ')',
+    MailApp.sendEmail({to: notifyTo_(), subject: 'New ISO signup: ' + name + ' (via ' + parent['Name'] + ')',
       body: name + (row['Company'] ? ' · ' + row['Company'] : '') + '\n' + email + (row['Phone'] ? ' · ' + row['Phone'] : '') +
         '\nBrought on by: ' + parent['Name'] + ' (' + parent['Rep ID'] + ')' +
         '\n\nTo approve: open the Reps tab, click their row, then DOL Portal > Approve selected rep and send link.\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
@@ -366,7 +373,7 @@ function signup_(p) {
   sh.appendRow(safeRow_(headers_(sh).map(h => row[h] !== undefined ? row[h] : '')));
   sendCode_(email);
   try {
-    MailApp.sendEmail({to: NOTIFY_TO, subject: 'New partner signup: ' + name + (viaParent ? ' (via ' + parent['Name'] + ')' : ''),
+    MailApp.sendEmail({to: notifyTo_(), subject: 'New partner signup: ' + name + (viaParent ? ' (via ' + parent['Name'] + ')' : ''),
       body: name + (row['Company'] ? ' · ' + row['Company'] : '') + '\n' + email + (row['Phone'] ? ' · ' + row['Phone'] : '') +
         '\n\nTheir account opens when they enter the emailed code. To block someone, set Status to Paused on the Reps tab.\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
   } catch (mailErr) { console.error(mailErr); }
@@ -563,6 +570,7 @@ const SETTING_DEFAULTS = [
   ['require_tax_docs', 'Yes', 'Yes = no payout until the partner accepted the agreement and W-9, ID and bank are marked verified on the Reps tab.'],
   ['notify_partners', 'Yes', 'Yes = email portal partners when a deal\'s status changes or Needs is filled in.'],
   ['agreement_version', '2026', 'Version partners accept in the portal.'],
+  ['alert_emails', 'contact@dolcapsolutions.com, mani@dolcapsolutions.com, ryan@dolcapsolutions.com', 'Who gets deal, signup, upload and payout alerts. Comma separated. Add or remove addresses here; no code change needed.'],
   ['email_iso_receipt', 'Yes', 'Yes = email a receipt with a "track it in your portal" link to anyone who submits on the public form.']
 ];
 
@@ -715,7 +723,7 @@ function upload_(rep, p) {
   const need = String(p.need || '').slice(0, 200);
   uploadsSheet_().appendRow(safeRow_([new Date(), rep['Rep ID'], deal ? deal['Deal ID'] : '', UPLOAD_KINDS[kind], need, file.getName(), file.getUrl()]));
   try {
-    MailApp.sendEmail({to: NOTIFY_TO, subject: 'Upload from ' + rep['Name'] + ': ' + (deal ? deal['Deal ID'] : UPLOAD_KINDS[kind]),
+    MailApp.sendEmail({to: notifyTo_(), subject: 'Upload from ' + rep['Name'] + ': ' + (deal ? deal['Deal ID'] : UPLOAD_KINDS[kind]),
       body: rep['Name'] + ' (' + rep['Rep ID'] + ') uploaded ' + file.getName() + (need ? '\nFor: ' + need : '') + '\n' + file.getUrl() +
         (kind === 'deal' ? '\n\nWhen it checks out, delete the item from the deal\'s Needs cell.' : '\n\nWhen it checks out, mark ' + {w9: 'W-9', id: 'ID', bank: 'Bank'}[kind] + ' verified = Yes on the Reps tab.')});
   } catch (err) { console.error(err); }
@@ -727,7 +735,7 @@ function upload_(rep, p) {
 function acceptAgreement_(rep) {
   const S = settings_(), sh = repsSheet_();
   setCells_(sh, rep._row, {'Agreement accepted': new Date(), 'Agreement version': String(S.agreement_version)});
-  try { MailApp.sendEmail({to: NOTIFY_TO, subject: rep['Name'] + ' accepted the Referral Partner Agreement (' + S.agreement_version + ')',
+  try { MailApp.sendEmail({to: notifyTo_(), subject: rep['Name'] + ' accepted the Referral Partner Agreement (' + S.agreement_version + ')',
     body: 'Recorded on the Reps tab. Keep the countersigned copy on file.'}); } catch (err) { console.error(err); }
   return {ok: true, rep: publicRep_(records_(sh).filter(r => r._row === rep._row)[0])};
 }
@@ -835,7 +843,7 @@ function requestPayout_(rep) {
   lines.forEach(l => { const r = rows.filter(x => x['Payout ID'] === l['Payout ID'])[0]; if (r) setCells_(sh, r._row, {'Admin note': stamp}); });
   const total = Math.round(lines.reduce((s, l) => s + (num_(l['Amount']) || 0), 0) * 100) / 100;
   try {
-    MailApp.sendEmail({to: NOTIFY_TO, subject: 'Payout request: ' + rep['Name'] + ' $' + total.toFixed(2),
+    MailApp.sendEmail({to: notifyTo_(), subject: 'Payout request: ' + rep['Name'] + ' $' + total.toFixed(2),
       body: rep['Name'] + ' (' + rep['Rep ID'] + ') requested payment of ' + lines.length + ' payable line(s):\n\n' +
         lines.map(l => l['Payout ID'] + '  ' + l['Type'] + '  $' + (num_(l['Amount']) || 0).toFixed(2)).join('\n') +
         '\n\nPay by the method on file, then fill Paid date and Paid ref on the Payouts tab.\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});

@@ -79,4 +79,4 @@ Served with GitHub Pages from `main` / root. To use a custom domain (e.g. `intak
 - Public-form submitters get a receipt with a prefilled signup link (Settings `email_iso_receipt`).
 - Every value written to the Sheet is stored as text if it starts with = + - @ (no formula injection). Deal IDs and Received dates come from the server.
 - Possible duplicates are flagged in the `Possible duplicate` column (menu: Flag possible duplicate deals). Nothing is deleted.
-- Extra alert inboxes: Script properties `NOTIFY_EXTRA` (comma separated). Keep personal emails out of this public repo.
+- Alert recipients: Settings tab `alert_emails` (comma separated). Optional Script property `NOTIFY_EXTRA`. Keep personal emails out of this public repo.
