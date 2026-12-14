@@ -621,6 +621,7 @@ JSON with the field names works too.'></textarea>
 
 <div class="toast" id="toast"></div>
 
+<script src="/config.js"></script>
 <script>
 (() => {
   // ---- CONFIG: change where submissions go ----
@@ -628,7 +629,7 @@ JSON with the field names works too.'></textarea>
     contactEmail: 'contact@dolcapsolutions.com',
     // Google Apps Script web app bound to the "DOL Deal Desk CRM" Sheet (see apps-script/Code.gs).
     // Each deal becomes a CRM row and an email alert to contact@.
-    endpoint: 'https://script.google.com/macros/s/AKfycbzJNh-3RLbzQEVmlVg15etLDqdBzdFNt2Py1hKWqd_SwmpZIS3tNZGjM-UpbXbbYOrY/exec'
+    endpoint: window.DOL_ENDPOINT // set in config.js
   };
 
   const BIZ_TYPES = ['business_capital','mca'];
