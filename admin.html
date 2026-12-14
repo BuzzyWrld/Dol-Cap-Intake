@@ -129,6 +129,9 @@ h2{font-family:var(--serif);font-weight:500;font-size:23px;letter-spacing:-.015e
 .ticks{display:flex;gap:6px}
 .tick{height:30px;padding:0 10px;border-radius:8px;font-size:12px;font-weight:600;background:var(--raise);color:var(--dim)}
 .tick.on{background:rgba(134,211,163,.14);color:var(--ok)}
+.rs{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;height:28px}
+.rv{min-width:92px;font-weight:600;font-size:13.5px;color:var(--gold2)}
 .amtb{font-weight:300;font-size:20px;letter-spacing:-.02em}
 .empty{padding:40px 20px;text-align:center;color:var(--muted);border:1px dashed var(--line2);border-radius:var(--r)}
 .todo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -409,10 +412,19 @@ h2{font-family:var(--serif);font-weight:500;font-size:23px;letter-spacing:-.015e
     if (isOpen) item.append(dealBody(d));
     return item;
   }
+  /** DOL-only rate control: 0 to 50%. 0 means "use the default". */
+  function rateSlider(value, onCommit, defLabel) {
+    const r = el('input', {type: 'range', class: 'rate', min: 0, max: 50, step: 0.5, value: value || 0, 'aria-label': 'Rate %'});
+    const out = el('span', {class: 'rv'});
+    const show = () => { out.textContent = +r.value ? r.value + '%' : (defLabel || 'Default ' + (data.flat_pct || 10) + '%'); };
+    r.oninput = show; if (onCommit) r.onchange = () => onCommit(+r.value ? r.value : '');
+    show();
+    return {input: r, node: el('div', {class: 'rs'}, r, out)};
+  }
   function field(label, node) { return el('div', {class: 'f'}, el('label', {text: label}), node); }
   function dealBody(d) {
     const f = {};
-    const inp = (k, v, type) => f[k] = el('input', {type: type || 'text', value: v == null ? '' : v});
+    const inp = (k, v, type) => f[k] = el('input', {type: type || 'text', value: v == null ? '' : v, placeholder: null});
     const ta = (k, v, ph) => { const t = el('textarea', {placeholder: ph || ''}); t.value = v || ''; return f[k] = t; };
     const sel = (k, v, opts) => { const s = el('select', {}, opts.map(o => el('option', {value: o[0], text: o[1]}))); s.value = v; return f[k] = s; };
     const chk = (k, v, label) => { f[k] = el('input', {type: 'checkbox'}); f[k].checked = !!v; return el('label', {class: 'chk'}, f[k], label); };
@@ -427,7 +439,7 @@ h2{font-family:var(--serif);font-weight:500;font-size:23px;letter-spacing:-.015e
       field('Update the partner sees', ta('rep_update', d.rep_update, 'One line, plain words')),
       el('div', {class: 'f2'}, field('Lender (internal)', inp('lender', d.lender)), field('Hold reason', inp('hold_reason', d.hold_reason))),
       el('h3', {text: 'PARTNER AND PAY'}),
-      el('div', {class: 'f2'}, field('Partner', sel('rep_id', d.rep_id, repOpts)), field('Tier', sel('tier', String(d.tier || ''), [['', 'Default'], ['1', 'Tier 1'], ['2', 'Tier 2'], ['3', 'Tier 3']]))),
+      el('div', {class: 'f2'}, field('Partner', sel('rep_id', d.rep_id, repOpts)), field('Rate for this deal', (() => { const pr = (data.reps.find(x => x.rep_id === d.rep_id) || {}).rate; const rs = rateSlider(d.rate_pct, null, pr ? 'Partner rate ' + pr + '%' : null); f.rate_pct = rs.input; return rs.node; })())),
       el('div', {class: 'f2'}, field('Fee collected from client', inp('fee_client', d.fee_client)), field('Fee from lender', inp('fee_lender', d.fee_lender))),
       el('div', {class: 'f2'}, field('Fee collected date', inp('fee_date', ymd(d.fee_date), 'date')), field('Client refund date', inp('refund_date', ymd(d.refund_date), 'date'))),
       chk('bp_verified', d.bp_verified, 'Business purpose documented'), chk('docs_complete', d.docs_complete, 'Docs complete'),
@@ -436,11 +448,12 @@ h2{font-family:var(--serif);font-weight:500;font-size:23px;letter-spacing:-.015e
     btn.onclick = async () => {
       const fields = {};
       Object.keys(f).forEach(k => { fields[k] = f[k].type === 'checkbox' ? (f[k].checked ? 'Yes' : '') : f[k].value; });
+      if (fields.rate_pct !== undefined && !+fields.rate_pct) fields.rate_pct = '';
       btn.disabled = true; msg.textContent = 'Saving…';
       try {
         const r = await call('admin_update_deal', {deal_id: d.id, fields});
         if (r.ok) { toast(r.unchanged ? 'No changes' : 'Saved. Partner portal updated.'); await load(true); }
-        else { msg.textContent = ({bad_status: 'Pick a status.', bad_rep: 'Unknown partner.', bad_date: 'Check the dates.', bad_amount: 'Fees must be numbers.', bad_tier: 'Tier is 1, 2 or 3.'})[r.error] || 'Could not save.'; }
+        else { msg.textContent = ({bad_status: 'Pick a status.', bad_rep: 'Unknown partner.', bad_date: 'Check the dates.', bad_amount: 'Fees must be numbers.', bad_tier: 'Tier is 1, 2 or 3.', bad_rate: 'Rate is 0 to 50%.'})[r.error] || 'Could not save.'; }
       } catch (_) { msg.textContent = 'Could not reach the server.'; }
       finally { btn.disabled = false; }
     };
@@ -516,7 +529,7 @@ h2{font-family:var(--serif);font-weight:500;font-size:23px;letter-spacing:-.015e
 
   /* ---------- partners ---------- */
   function vPartners(box) {
-    box.append(el('h1', {}, 'The ', el('em', {}, 'Network.')), el('p', {class: 'lead', text: 'Pause someone and their portal locks right away. Tick W-9, ID and bank once checked.'}));
+    box.append(el('h1', {}, 'The ', el('em', {}, 'Network.')), el('p', {class: 'lead', text: 'Set each partner\'s rate to what you agreed. Pause someone and their portal locks.'}));
     if (!data.reps.length) { box.append(el('div', {class: 'empty', text: 'No partners have signed up yet. Send them intake.dolcapsolutions.com/portal#signup'})); return; }
     const reps = data.reps.slice().sort((a, b) => (a.status === 'Pending' ? 0 : 1) - (b.status === 'Pending' ? 0 : 1) || b.deals - a.deals);
     box.append(el('div', {class: 'list'}, reps.map(r => {
@@ -526,8 +539,7 @@ h2{font-family:var(--serif);font-weight:500;font-size:23px;letter-spacing:-.015e
       };
       const st = el('select', {}, ['Active', 'Paused', 'Pending'].map(s => el('option', {value: s, text: s}))); st.value = r.status;
       st.onchange = () => save({status: st.value}, r.name + ' is ' + st.value);
-      const tr = el('select', {'aria-label': 'Tier'}, [['', 'Default tier'], ['1', 'Tier 1'], ['2', 'Tier 2'], ['3', 'Tier 3']].map(o => el('option', {value: o[0], text: o[1]}))); tr.value = r.tier || '';
-      tr.onchange = () => save({tier: tr.value}, r.name + ' set to ' + (tr.value ? 'Tier ' + tr.value : 'default tier'));
+      const tr = rateSlider(r.rate, v => save({rate: v}, r.name + ': ' + (v ? v + '%' : 'default rate')));
       const tick = (k, label) => el('button', {class: 'tick' + (r[k] ? ' on' : ''), text: label, onclick: () => save({[k]: r[k] ? '' : 'Yes'}, label + (r[k] ? ' cleared' : ' verified'))});
       return el('div', {class: 'r'},
         el('div', {}, el('div', {class: 't', text: r.rep_id + ' · ' + r.name + (r.company ? ' · ' + r.company : '')}),
@@ -535,7 +547,7 @@ h2{font-family:var(--serif);font-weight:500;font-size:23px;letter-spacing:-.015e
             (r.parent_name ? ' · brought on by ' + r.parent_name : '') + (r.says_referred_by ? ' · says referred by ' + r.says_referred_by : '') +
             (r.agreement ? ' · agreement ' + day(r.agreement) : ' · agreement not accepted')})),
         el('div', {class: 'ticks'}, tick('w9', 'W-9'), tick('id', 'ID'), tick('bank', 'Bank')),
-        el('div', {class: 'acts'}, tr, st));
+        el('div', {class: 'acts'}, tr.node, st));
     })));
   }
 
