@@ -716,6 +716,7 @@ const SETTING_DEFAULTS = [
   ['fee_basis', 'client_collected', 'client_collected = pay only on consulting fees the client paid DOL (Agreement 6.2 as signed). all_gross = also count fees from lending partners (only after counsel signs off on an amended 6.2).'],
   ['flat_pct', 10, 'Default partner rate: % of the fee basis. DOL sets rates; partners never choose. Set a partner\'s own rate (Reps tab "Rate %") or a deal\'s rate (Deals tab "Rate %") in the master portal. Set 0 to use the Schedule A tiers below instead.'],
   ['rate_max_pct', 30, 'Top of the range partners see ("10% to 30% depending on the deal"). Display only: DOL can set any partner or deal from 0 to 50% in the master portal, and that partner sees their own number.'],
+  ['est_fee_pct', 1.5, 'Typical DOL fee as % of the loan, used ONLY for the dollar examples and calculator partners see ("a $500K deal pays you about $X"). Pay itself is always on the fee actually collected. Set 0 to hide dollar estimates.'],
   ['tier_1_pct', 10, 'Schedule A Tier 1, Referral only. % of the fee basis.'],
   ['tier_2_pct', 15, 'Schedule A Tier 2, Qualified introduction.'],
   ['tier_3_pct', 20, 'Schedule A Tier 3, Full facilitation.'],
@@ -750,7 +751,7 @@ function settings_() {
   const add = SETTING_DEFAULTS.filter(d => !(d[0] in have));
   if (add.length) { sh.getRange(sh.getLastRow() + 1, 1, add.length, 3).setValues(add); sh.setColumnWidth(3, 520); }
   const out = {}; SETTING_DEFAULTS.forEach(d => { out[d[0]] = d[0] in have && have[d[0]] !== '' ? have[d[0]] : d[1]; });
-  ['flat_pct', 'rate_max_pct', 'tier_1_pct', 'tier_2_pct', 'tier_3_pct', 'default_tier', 'referral_override_pct', 'attribution_lock_months', 'net_days', 'clawback_days']
+  ['flat_pct', 'rate_max_pct', 'est_fee_pct', 'tier_1_pct', 'tier_2_pct', 'tier_3_pct', 'default_tier', 'referral_override_pct', 'attribution_lock_months', 'net_days', 'clawback_days']
     .forEach(k => { out[k] = num_(out[k]) || 0; });
   out.fee_basis = String(out.fee_basis).trim() === 'all_gross' ? 'all_gross' : 'client_collected';
   out.payout_per = String(out.payout_per).trim() === 'deal' ? 'deal' : 'client';
@@ -758,7 +759,7 @@ function settings_() {
 }
 function publicTerms_() {
   const S = settings_();
-  return {fee_basis: S.fee_basis, flat_pct: S.flat_pct, rate_max_pct: S.rate_max_pct, tiers: [S.tier_1_pct, S.tier_2_pct, S.tier_3_pct], payout_per: S.payout_per,
+  return {fee_basis: S.fee_basis, flat_pct: S.flat_pct, rate_max_pct: S.rate_max_pct, est_fee_pct: S.est_fee_pct, tiers: [S.tier_1_pct, S.tier_2_pct, S.tier_3_pct], payout_per: S.payout_per,
     override_pct: S.referral_override_pct, lock_months: S.attribution_lock_months, net_days: S.net_days,
     clawback_days: S.clawback_days, agreement_version: String(S.agreement_version), require_tax_docs: yes_(S.require_tax_docs)};
 }
