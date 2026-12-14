@@ -716,7 +716,7 @@ const SETTING_DEFAULTS = [
   ['fee_basis', 'client_collected', 'client_collected = pay only on consulting fees the client paid DOL (Agreement 6.2 as signed). all_gross = also count fees from lending partners (only after counsel signs off on an amended 6.2).'],
   ['flat_pct', 10, 'Default partner rate: % of the fee basis. DOL sets rates; partners never choose. Set a partner\'s own rate (Reps tab "Rate %") or a deal\'s rate (Deals tab "Rate %") in the master portal. Set 0 to use the Schedule A tiers below instead.'],
   ['rate_max_pct', 30, 'Top of the range partners see ("10% to 30% depending on the deal"). Display only: DOL can set any partner or deal from 0 to 50% in the master portal, and that partner sees their own number.'],
-  ['est_fee_pct', 1.5, 'Typical DOL fee as % of the loan, used ONLY for the dollar examples and calculator partners see ("a $500K deal pays you about $X"). Pay itself is always on the fee actually collected. Set 0 to hide dollar estimates.'],
+  ['est_fee_pct', 3, 'Typical DOL fee as % of the loan, used ONLY for the dollar examples and calculator partners see ("a $500K deal pays you about $X"). Pay itself is always on the fee actually collected. Set 0 to hide dollar estimates.'],
   ['tier_1_pct', 10, 'Schedule A Tier 1, Referral only. % of the fee basis.'],
   ['tier_2_pct', 15, 'Schedule A Tier 2, Qualified introduction.'],
   ['tier_3_pct', 20, 'Schedule A Tier 3, Full facilitation.'],
