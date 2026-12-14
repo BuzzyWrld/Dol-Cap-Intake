@@ -45,10 +45,13 @@ const COLUMNS = [
   ['Needs', 'needs', 240], ['Docs folder', 'docs_folder', 160],
   ['Tier', 'tier', 60], ['Business purpose', 'bp_verified', 90], ['Docs complete', 'docs_complete', 90],
   ['Fee collected (client)', 'fee_client', 120], ['Fee from lender', 'fee_lender', 110], ['Fee collected date', 'fee_date', 110], ['Client refund date', 'refund_date', 110],
-  ['Possible duplicate', 'dup_of', 150]
+  ['Possible duplicate', 'dup_of', 150],
+  // Attribution for deals sent before the portal: Verified (portal, email match or approved claim), Claim pending, Disputed, or blank.
+  ['Attribution status', 'attr_status', 150], ['Attribution note', 'attr_note', 220]
 ];
 const REP_COLUMNS = ['Rep ID', 'Name', 'Company', 'Email', 'Phone', 'Ref code', 'Parent rep ID', 'Status', 'Key hash', 'Key issued', 'Created', 'Notes',
-  'Agreement accepted', 'Agreement version', 'W-9 verified', 'ID verified', 'Bank verified', 'Docs folder'];
+  'Agreement accepted', 'Agreement version', 'W-9 verified', 'ID verified', 'Bank verified', 'Docs folder',
+  'Says referred by', 'Says forwarded to'];
 const REP_STATUSES = ['Pending', 'Active', 'Paused'];
 // What a rep sees for each internal status. Lenders and internal notes are never sent to reps.
 // Wording follows the Referral Partner Agreement: no lender, funding or placement language toward partners.
@@ -202,7 +205,8 @@ function repByCode_(code) {
 function publicRep_(r) {
   return {rep_id: r['Rep ID'], name: r['Name'], company: r['Company'], email: r['Email'], phone: r['Phone'], ref_code: r['Ref code'],
     agreement_accepted: iso_(r['Agreement accepted']), agreement_version: r['Agreement version'] || '',
-    w9: yes_(r['W-9 verified']), id: yes_(r['ID verified']), bank: yes_(r['Bank verified']), payout_ready: repReady_(r)};
+    w9: yes_(r['W-9 verified']), id: yes_(r['ID verified']), bank: yes_(r['Bank verified']), payout_ready: repReady_(r),
+    says_referred_by: r['Says referred by'] || '', says_forwarded_to: r['Says forwarded to'] || ''};
 }
 
 /* ---------- web app ---------- */
@@ -230,6 +234,9 @@ function doPost(e) {
     if (a === 'accept_agreement') return json_(acceptAgreement_(rep));
     if (a === 'request_payout') return json_(requestPayout_(rep));
     if (a === 'signout') return json_(signout_(p.key));
+    if (a === 'claimables') return json_(claimables_(rep));
+    if (a === 'claim') return json_(claim_(rep, p));
+    if (a === 'connections') return json_(connections_(rep, p));
     return json_({ok: false, error: 'unknown_action'});
   } catch (err) {
     console.error(err);
@@ -259,13 +266,13 @@ function submit_(p) {
     d.iso_name = rep['Name']; d.iso_email = rep['Email'] || d.iso_email;
     if (rep['Company']) d.iso_company = rep['Company'];
     if (rep['Phone']) d.iso_phone = rep['Phone'];
-    d.submitted_via = 'Portal'; d.source = 'Portal';
+    d.submitted_via = 'Portal'; d.source = 'Portal'; d.attr_status = 'Verified (portal)';
   } else if (p.ref) {
     const ref = repByCode_(p.ref);
     if (ref) { d.referred_by = ref['Rep ID']; d.submitted_via = 'Referral link'; }
   }
   if (!d.iso_email) return {ok: false, error: 'missing required fields'};
-  ['dup_of', 'attribution', 'hold_reason', 'needs', 'docs_folder', 'tier', 'bp_verified', 'docs_complete', 'fee_client', 'fee_lender', 'fee_date', 'refund_date'].forEach(k => { delete d[k]; });
+  ['dup_of', 'attr_status', 'attr_note', 'attribution', 'hold_reason', 'needs', 'docs_folder', 'tier', 'bp_verified', 'docs_complete', 'fee_client', 'fee_lender', 'fee_date', 'refund_date'].forEach(k => { delete d[k]; });
   const sh = sheet_();
   const hdrs = ensureHeaders_(sh);
   d.attribution = attribution_(d, existing);
@@ -383,14 +390,129 @@ function signup_(p) {
 function claimDeals_(rep) {
   const email = String(rep['Email'] || '').toLowerCase();
   if (!email) return 0;
-  const sh = sheet_(), h = headers_(sh), ci = h.indexOf('Rep ID'), ei = h.indexOf('ISO email');
-  if (ci < 0 || ei < 0) return 0;
+  const sh = sheet_(); ensureHeaders_(sh);
   let n = 0;
   records_(sh).forEach(r => {
-    if (!r['Rep ID'] && String(r['ISO email']).trim().toLowerCase() === email) { sh.getRange(r._row, ci + 1).setValue(rep['Rep ID']); n++; }
+    if (!r['Rep ID'] && String(r['ISO email']).trim().toLowerCase() === email && !/^Disputed/.test(String(r['Attribution status']))) {
+      setCells_(sh, r._row, {'Rep ID': rep['Rep ID'], 'Attribution status': 'Verified (email match)'}); n++;
+    }
   });
   return n;
 }
+
+/* ---------- attribution for deals sent before the portal ---------- */
+// Claims tab: partners ask for deals and name who sent them the form. DOL sets Status to Approved or Rejected.
+const CLAIMS_SHEET = 'Claims';
+const CLAIM_COLUMNS = ['Time', 'Claim ID', 'Rep ID', 'Partner', 'Type', 'Deal ID', 'Detail', 'Evidence', 'Status', 'DOL note', 'Applied'];
+function claimsSheet_() {
+  const isNew = !SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CLAIMS_SHEET);
+  const sh = tab_(CLAIMS_SHEET, CLAIM_COLUMNS);
+  if (isNew && sh.getMaxRows() > 1) sh.getRange(2, CLAIM_COLUMNS.indexOf('Status') + 1, sh.getMaxRows() - 1)
+    .setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Pending', 'Approved', 'Rejected'], true).build());
+  return sh;
+}
+const digits_ = v => String(v || '').replace(/\D/g, '').slice(-10);
+const month_ = v => { const d = new Date(v); return isNaN(d) ? '' : Utilities.formatDate(d, 'America/New_York', 'MMM yyyy'); };
+/** Masked view of a deal for a partner who has not been approved for it: no borrower, address or contact data. */
+function masked_(r) { return {deal_id: r['Deal ID'], product: r['Product'], state: r['State'], amount: num_(r['Loan amount']), month: month_(r['Received'])}; }
+function claimsOf_(repId) { return records_(claimsSheet_()).filter(c => c['Rep ID'] === repId); }
+
+/** Unlinked deals that look like this partner's (same phone, or same name, or same company). Masked. */
+function claimables_(rep) {
+  claimDeals_(rep);
+  const name = norm_(rep['Name']), co = norm_(rep['Company']), ph = digits_(rep['Phone']);
+  const mine = {}; claimsOf_(rep['Rep ID']).forEach(c => { if (c['Type'] === 'Submitter') mine[c['Deal ID']] = c['Status']; });
+  const out = records_(sheet_()).filter(r => r['Deal ID'] && !r['Rep ID'] && (
+      (ph.length === 10 && digits_(r['ISO phone']) === ph) || (name && norm_(r['ISO']) === name) || (co && co.length > 3 && norm_(r['ISO company']) === co) || mine[r['Deal ID']]))
+    .map(r => Object.assign(masked_(r), {claim: mine[r['Deal ID']] || ''}));
+  return {ok: true, deals: out, referred_by: rep['Says referred by'] || '', forwarded_to: rep['Says forwarded to'] || ''};
+}
+
+/** Partner asks for a deal (from the list, or by the deal ID on their receipt). DOL approves on the Claims tab. */
+function claim_(rep, p) {
+  const id = String(p.deal_id || '').trim().toUpperCase().slice(0, 20);
+  const sh = sheet_(); ensureHeaders_(sh);
+  const row = records_(sh).filter(r => String(r['Deal ID']).toUpperCase() === id)[0];
+  if (!row) return {ok: false, error: 'not_found'};
+  if (row['Rep ID'] === rep['Rep ID']) return {ok: true, already: true};
+  const cs = claimsSheet_(), all = records_(cs);
+  if (all.some(c => c['Rep ID'] === rep['Rep ID'] && c['Deal ID'] === row['Deal ID'] && c['Type'] === 'Submitter' && c['Status'] !== 'Rejected')) return {ok: true, pending: true};
+  if (all.filter(c => c['Rep ID'] === rep['Rep ID'] && c['Status'] === 'Pending').length >= 25) return {ok: false, error: 'too_many'};
+  const others = all.filter(c => c['Deal ID'] === row['Deal ID'] && c['Type'] === 'Submitter' && c['Rep ID'] !== rep['Rep ID'] && c['Status'] !== 'Rejected');
+  const contested = others.length > 0 || !!row['Rep ID'];
+  const ev = ['Form ISO: ' + (row['ISO'] || '-') + ' / ' + (row['ISO email'] || '-') + ' / ' + (row['ISO phone'] || '-'),
+    'Partner: ' + rep['Name'] + ' / ' + rep['Email'] + ' / ' + (rep['Phone'] || '-')].join('\n');
+  cs.appendRow(safeRow_([new Date(), 'C' + Utilities.getUuid().slice(0, 6).toUpperCase(), rep['Rep ID'], rep['Name'], 'Submitter', row['Deal ID'],
+    String(p.note || '').slice(0, 300), ev, 'Pending', contested ? 'Contested: another partner also claims this deal' : '', '']));
+  setCells_(sh, row._row, {'Attribution status': contested ? 'Disputed' : 'Claim pending'});
+  try { MailApp.sendEmail({to: notifyTo_(), subject: 'Deal claim: ' + rep['Name'] + ' says ' + row['Deal ID'] + ' is theirs' + (contested ? ' (DISPUTED)' : ''),
+    body: ev + '\n\nApprove or reject on the Claims tab (Status column).\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()}); } catch (err) { console.error(err); }
+  return {ok: true, pending: true, disputed: contested};
+}
+
+/** "Who sent you the form?" and "Who did you send it to?" Saved on the Reps tab and queued for DOL to approve. */
+function connections_(rep, p) {
+  const by = String(p.referred_by || '').trim().slice(0, 200), to = String(p.forwarded_to || '').trim().slice(0, 1000);
+  const rs = repsSheet_(), cs = claimsSheet_(), now = new Date();
+  const upd = {};
+  if (by && by !== rep['Says referred by']) { upd['Says referred by'] = by;
+    cs.appendRow(safeRow_([now, 'C' + Utilities.getUuid().slice(0, 6).toUpperCase(), rep['Rep ID'], rep['Name'], 'Referred by', '', by, matchRepText_(by, rep), 'Pending', '', ''])); }
+  if (to && to !== rep['Says forwarded to']) { upd['Says forwarded to'] = to;
+    cs.appendRow(safeRow_([now, 'C' + Utilities.getUuid().slice(0, 6).toUpperCase(), rep['Rep ID'], rep['Name'], 'Forwarded to', '', to, '', 'Pending', '', ''])); }
+  if (Object.keys(upd).length) {
+    setCells_(rs, rep._row, upd);
+    try { MailApp.sendEmail({to: notifyTo_(), subject: 'Partner connections: ' + rep['Name'],
+      body: (by ? 'Says referred by: ' + by + '\n' : '') + (to ? 'Says forwarded the form to: ' + to + '\n' : '') + '\nApprove on the Claims tab.\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()}); } catch (err) { console.error(err); }
+  }
+  return {ok: true};
+}
+/** Best guess at which partner a typed name/email means, for DOL's review. Never applied without approval. */
+function matchRepText_(text, self) {
+  const t = String(text).toLowerCase(), hits = records_(repsSheet_()).filter(r => r['Rep ID'] !== self['Rep ID'] && (
+    (r['Email'] && t.indexOf(String(r['Email']).toLowerCase()) >= 0) || (r['Ref code'] && t.indexOf(String(r['Ref code']).toLowerCase()) >= 0) ||
+    (norm_(r['Name']).length > 3 && norm_(t).indexOf(norm_(r['Name'])) >= 0)));
+  return hits.length === 1 ? 'Likely ' + hits[0]['Rep ID'] + ' ' + hits[0]['Name'] : hits.length ? 'Several matches: ' + hits.map(r => r['Rep ID']).join(', ') : 'No partner match yet';
+}
+/** The partner whose APPROVED "forwarded to" list contains this email. */
+function inviterFor_(email) {
+  const e = String(email || '').toLowerCase(); if (!e) return '';
+  const c = records_(claimsSheet_()).filter(x => x['Type'] === 'Forwarded to' && x['Status'] === 'Approved' && String(x['Detail']).toLowerCase().indexOf(e) >= 0)[0];
+  return c ? c['Rep ID'] : '';
+}
+/** Apply every Approved claim not yet applied. Runs when the Claims tab is edited, or from the menu. */
+function applyClaims_() {
+  const cs = claimsSheet_(), claims = records_(cs), dsh = sheet_(), rs = repsSheet_();
+  ensureHeaders_(dsh);
+  let n = 0;
+  claims.forEach(c => {
+    if (c['Applied'] || (c['Status'] !== 'Approved' && c['Status'] !== 'Rejected')) return;
+    const deals = records_(dsh), reps = records_(rs);
+    if (c['Type'] === 'Submitter') {
+      const d = deals.filter(r => r['Deal ID'] === c['Deal ID'])[0];
+      if (d && c['Status'] === 'Approved') {
+        const rival = claims.some(o => o !== c && o['Type'] === 'Submitter' && o['Deal ID'] === c['Deal ID'] && o['Status'] === 'Approved' && o['Rep ID'] !== c['Rep ID']);
+        setCells_(dsh, d._row, rival ? {'Attribution status': 'Disputed', 'Attribution note': 'Two approved claims: pick one'} :
+          {'Rep ID': c['Rep ID'], 'Attribution status': 'Verified (approved claim ' + c['Claim ID'] + ')', 'Attribution note': c['DOL note'] || ''});
+      } else if (d && c['Status'] === 'Rejected' && /^(Claim pending|Disputed)/.test(String(d['Attribution status']))) {
+        const open = claims.some(o => o !== c && o['Type'] === 'Submitter' && o['Deal ID'] === c['Deal ID'] && o['Status'] === 'Pending');
+        setCells_(dsh, d._row, {'Attribution status': open ? 'Claim pending' : ''});
+      }
+    } else if (c['Type'] === 'Referred by' && c['Status'] === 'Approved') {
+      // DOL confirms the parent by writing the Rep ID (e.g. R003) in DOL note; otherwise use a single clear match.
+      const m = String(c['DOL note'] || '').match(/\bR\d{3,}\b/) || String(c['Evidence'] || '').match(/^Likely (R\d{3,})/);
+      const pid = m ? (m[1] || m[0]) : '';
+      const me = reps.filter(r => r['Rep ID'] === c['Rep ID'])[0];
+      if (me && pid && pid !== me['Rep ID'] && reps.some(r => r['Rep ID'] === pid)) setCells_(rs, me._row, {'Parent rep ID': pid});
+    } else if (c['Type'] === 'Forwarded to' && c['Status'] === 'Approved') {
+      reps.filter(r => !r['Parent rep ID'] && r['Rep ID'] !== c['Rep ID'] && r['Email'] && String(c['Detail']).toLowerCase().indexOf(String(r['Email']).toLowerCase()) >= 0)
+        .forEach(r => setCells_(rs, r._row, {'Parent rep ID': c['Rep ID'], 'Notes': 'Parent from an approved "forwarded to" list'}));
+    }
+    cs.getRange(c._row, CLAIM_COLUMNS.indexOf('Applied') + 1).setValue(new Date()); n++;
+  });
+  if (n) recalcPayouts_();
+  return n;
+}
+function menuApplyClaims() { const n = applyClaims_(); SpreadsheetApp.getUi().alert(n + ' claim(s) applied.'); }
 
 function short$_(n) {
   n = num_(n); if (n == null) return '';
@@ -437,6 +559,7 @@ function onOpen() {
     .addSeparator()
     .addItem('Recalculate partner payouts', 'menuRecalcPayouts')
     .addItem('Flag possible duplicate deals', 'menuFlagDuplicates')
+    .addItem('Apply approved claims', 'menuApplyClaims')
     .addItem('Open payout settings', 'menuSettings')
     .addSeparator()
     .addItem('Turn on status-change tracking and emails', 'installStatusTrigger')
@@ -506,15 +629,15 @@ function installStatusTrigger() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'onDealEdit').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('onDealEdit').forSpreadsheet(ss).onEdit().create();
-  ensureHeaders_(sheet_()); repsSheet_(); settings_(); timelineSheet_(); uploadsSheet_(); payoutsSheet_();
+  ensureHeaders_(sheet_()); repsSheet_(); settings_(); timelineSheet_(); uploadsSheet_(); payoutsSheet_(); claimsSheet_();
   SpreadsheetApp.getUi().alert('Done. When you change a deal\'s Status, Rep update or Needs, the partner\'s portal updates and (if notify_partners is Yes in Settings) they get an email. Fee columns recalculate payouts.');
 }
 /** Stamps "Status updated", logs the partner-facing timeline, emails the partner, and recalculates payouts when fee columns change. */
 function onDealEdit(e) {
   const sh = e.range.getSheet();
-  if (sh.getName() !== SHEET_NAME || e.range.getRow() < 2) return;
+  if ((sh.getName() !== SHEET_NAME && sh.getName() !== CLAIMS_SHEET) || e.range.getRow() < 2) return;
   const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return;
-  try { onDealEdit_(e, sh); } finally { lock.releaseLock(); }
+  try { if (sh.getName() === CLAIMS_SHEET) applyClaims_(); else onDealEdit_(e, sh); } finally { lock.releaseLock(); }
 }
 function onDealEdit_(e, sh) {
   const h = headers_(sh);
@@ -753,6 +876,8 @@ function gate_(d) {
   if (/^Self-referral/.test(a)) return 'Self-referral: partner is the borrower';
   if (/^Existing Account/.test(a)) return 'Existing Account (Agreement 1.5)';
   if (hold) return 'On hold: ' + hold;
+  if (String(d['Submitted via']) !== 'Portal' && !/^Verified/.test(String(d['Attribution status'] || '')))
+    return /^Disputed/.test(String(d['Attribution status'])) ? 'Attribution disputed: DOL reviewing' : 'Attribution not approved yet';
   if (String(d['Occupancy']) === 'Owner-occupied') return 'Owner-occupied: not a business-purpose loan';
   const product = String(d['Product'] || ''), asset = String(d['Asset'] || '');
   const dwelling = !/^(Business Capital|MCA)$/.test(product) && /^(SFR|2.4 Unit)$/i.test(asset.trim());
@@ -905,6 +1030,10 @@ function loginVerify_(p) {
     if (sd.parent && sd.parent !== rep['Rep ID']) {
       const par = records_(rs).filter(r => r['Rep ID'] === sd.parent)[0];
       upd['Parent rep ID'] = sd.parent; upd['Notes'] = 'Joined via ' + (par ? par['Name'] : sd.parent) + "'s link";
+    }
+    if (!upd['Parent rep ID'] && !rep['Parent rep ID']) {
+      const inv = inviterFor_(email);
+      if (inv && inv !== rep['Rep ID']) { upd['Parent rep ID'] = inv; upd['Notes'] = 'Parent from an approved "forwarded to" list'; }
     }
     setCells_(rs, rep._row, upd); cache.remove('sd_' + h);
     Object.assign(rep, upd);

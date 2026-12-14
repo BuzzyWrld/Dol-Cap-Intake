@@ -80,3 +80,10 @@ Served with GitHub Pages from `main` / root. To use a custom domain (e.g. `intak
 - Every value written to the Sheet is stored as text if it starts with = + - @ (no formula injection). Deal IDs and Received dates come from the server.
 - Possible duplicates are flagged in the `Possible duplicate` column (menu: Flag possible duplicate deals). Nothing is deleted.
 - Alert recipients: Settings tab `alert_emails` (comma separated). Optional Script property `NOTIFY_EXTRA`. Keep personal emails out of this public repo.
+
+### Deals sent before the portal (attribution)
+- A verified login email that matches a deal's ISO email links the deal automatically ("Verified (email match)").
+- Partners see "Sent Deals Before The Portal?" in Deals: masked matches by phone, name or company, plus claim by Deal ID. Claims land on the **Claims** tab as Pending; set Status to Approved or Rejected (applies on edit, or menu Apply approved claims).
+- Network > Your connections: "Who sent you the DOL form?" and "Who did you send it to?" go to the Claims tab too. For a "Referred by" approval, put the parent's Rep ID (e.g. R003) in DOL note. An approved "Forwarded to" list makes that partner the parent of anyone on it who signs up.
+- Two claims on one deal = Disputed. Payouts only run on deals submitted in the portal or with an Attribution status starting "Verified" (you can also type Verified there yourself).
+
