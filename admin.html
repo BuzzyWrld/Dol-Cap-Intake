@@ -452,7 +452,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   function rateSlider(value, onCommit, defLabel) {
     const r = el('input', {type: 'range', class: 'rate', min: 0, max: 50, step: 0.5, value: value || 0, 'aria-label': 'Rate %'});
     const out = el('span', {class: 'rv'});
-    const show = () => { out.textContent = +r.value ? r.value + '%' : (defLabel || 'Default ' + (data.flat_pct || 10) + '%'); };
+    const show = () => { out.textContent = +r.value ? r.value + '%' : (defLabel || (data.flat_pct ? 'Default ' + data.flat_pct + '%' : 'Schedule A tier')); };
     r.oninput = show; if (onCommit) r.onchange = () => onCommit(+r.value ? r.value : '');
     show();
     return {input: r, node: el('div', {class: 'rs'}, r, out)};
