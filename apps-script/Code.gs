@@ -707,16 +707,16 @@ function onDealEdit_(e, sh) {
  *   6.2  pay on consulting fees actually collected (fee_basis = client_collected)
  *   1.5  24-month attribution lock (Existing Account)
  *   6.3  Net 15 after the trigger; 6.4 90-day clawback; 6.5 W-9/W-8 before payment
- *   Sch. A  tiers 10/15/20%, single payout per referred Client. Dec 14 decision: flat 10% (flat_pct) for every partner; amend Schedule A to match.
+ *   Sch. A  tiers 10/15/20%, single payout per referred Client. Default flat_pct = 0 so the signed tiers govern. Set flat_pct only after Schedule A is amended in writing.
  * Every rule is a row in the Settings tab, so a signed amendment is a settings change, not a rebuild.
  * ===================================================================== */
 
 const SETTINGS_SHEET = 'Settings', TIMELINE_SHEET = 'Timeline', UPLOADS_SHEET = 'Uploads', PAYOUTS_SHEET = 'Payouts';
 const SETTING_DEFAULTS = [
   ['fee_basis', 'client_collected', 'client_collected = pay only on consulting fees the client paid DOL (Agreement 6.2 as signed). all_gross = also count fees from lending partners (only after counsel signs off on an amended 6.2).'],
-  ['flat_pct', 10, 'Default partner rate: % of the fee basis. DOL sets rates; partners never choose. Set a partner\'s own rate (Reps tab "Rate %") or a deal\'s rate (Deals tab "Rate %") in the master portal. Set 0 to use the Schedule A tiers below instead.'],
-  ['rate_max_pct', 30, 'Top of the range partners see ("10% to 30% depending on the deal"). Display only: DOL can set any partner or deal from 0 to 50% in the master portal, and that partner sees their own number.'],
-  ['est_fee_pct', 3, 'Typical DOL fee as % of the loan, used ONLY for the dollar examples and calculator partners see ("a $500K deal pays you about $X"). Pay itself is always on the fee actually collected. Set 0 to hide dollar estimates.'],
+  ['flat_pct', 0, 'Leave 0 so the signed Schedule A tiers below govern. Only set a flat default rate (for example 10) after Schedule A is amended in writing. % of the fee basis. DOL sets rates; partners never choose. Set a partner\'s own rate (Reps tab "Rate %") or a deal\'s rate (Deals tab "Rate %") in the master portal. Set 0 to use the Schedule A tiers below instead.'],
+  ['rate_max_pct', 20, 'Only used when flat_pct is set: top of the range partners see. Keep it at or below what the signed agreement provides. With flat_pct 0, partners see the Schedule A tier range.'],
+  ['est_fee_pct', 1.5, 'Typical DOL fee as % of the loan, used ONLY for the dollar examples and calculator partners see in the earnings calculator. Pay itself is always on the fee actually collected. Set 0 to hide dollar estimates.'],
   ['tier_1_pct', 10, 'Schedule A Tier 1, Referral only. % of the fee basis.'],
   ['tier_2_pct', 15, 'Schedule A Tier 2, Qualified introduction.'],
   ['tier_3_pct', 20, 'Schedule A Tier 3, Full facilitation.'],

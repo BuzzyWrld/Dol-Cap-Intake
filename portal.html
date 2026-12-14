@@ -602,6 +602,13 @@ details.terms summary{justify-content:center}
 
   let me = null, T = {}, pipe = null, refs = null, wal = null, filter = 'all', wTab = 'all';
   const openDeals = new Set();
+  // What the partner can expect: their own DOL-set rate, a flat default (only once Schedule A is amended), or the signed tier range.
+  const rateRange = () => {
+    if (me && me.rate) return [me.rate, me.rate];
+    if (T.flat_pct) return [T.flat_pct, Math.max(T.flat_pct, T.rate_max_pct || T.flat_pct)];
+    const t = (T.tiers || [10, 15, 20]).filter(x => x > 0); return [Math.min(...t), Math.max(...t)];
+  };
+  const pctText = () => { const [a, b] = rateRange(); return a === b ? a + '%' : a + ' to ' + b + '%'; };
   const VIEWS = ['submit', 'deals', 'wallet', 'network', 'profile'];
 
   async function boot() {
@@ -792,9 +799,8 @@ details.terms summary{justify-content:center}
       return act.map(d => `<b>${esc(d.deal_id)}</b>: ${d.needs.map(esc).join(', ')}`).join('<br>') + '<br><br>Upload them on the deal card under <b>Deals</b>.';
     },
     pay() {
-      const r = me.rate ? `${me.rate}%` : T.flat_pct ? `${T.flat_pct}%${(T.rate_max_pct || 0) > T.flat_pct ? ' to ' + T.rate_max_pct + '% depending on the deal' : ''}` : 'your tier rate';
-      const f = +T.est_fee_pct || 0, lo = me.rate || T.flat_pct || 10, hi = me.rate || Math.max(lo, T.rate_max_pct || lo), u = n => '$' + Math.round(n).toLocaleString('en-US');
-      const eg = f ? ` A typical $1M deal pays you about <b>${u(1e6 * f / 100 * lo / 100)}${hi > lo ? ' to ' + u(1e6 * f / 100 * hi / 100) : ''}</b>. Try the calculator under <b>Profile</b>.` : '';
+      const r = pctText() + (me.rate ? '' : rateRange()[0] < rateRange()[1] ? ', depending on your role in the deal' : '');
+      const eg = +T.est_fee_pct ? ' See your estimate for any deal size in the calculator under <b>Profile</b>.' : '';
       return `You earn <b>${esc(r)}</b> of the consulting fee DOL collects on your client.${eg} Paid Net ${esc(T.net_days || 15)} by ACH once your profile is complete. Track it under <b>Wallet</b>.`;
     },
     withdraw() { return 'Open the deal under <b>Deals</b> and tap <b>Withdraw it</b>. It leaves your list, and DOL keeps the record so it stays yours if it comes back.'; }
@@ -847,7 +853,7 @@ details.terms summary{justify-content:center}
     }).join('') : '<div class="empty"><b>No Payouts Yet.</b>Fees land here once DOL collects on a client you referred.</div>';
     $('#wTermsList').innerHTML = [
       `Paid on ${terms.fee_basis === 'all_gross' ? 'what DOL actually receives' : 'consulting fees DOL actually collects'} on your client. Never on loan size or funding.`,
-      me.rate ? `Your rate: ${me.rate}%, set by DOL.` : terms.flat_pct ? `Rate: ${terms.flat_pct}%${(terms.rate_max_pct || 0) > terms.flat_pct ? ' to ' + terms.rate_max_pct + '% depending on the deal' : ''}, set by DOL.` : `Tier rate: ${(terms.tiers || [10, 15, 20]).join(' / ')}%.`,
+      me.rate ? `Your rate: ${me.rate}%, set by DOL.` : terms.flat_pct ? `Rate: ${pctText()}, set by DOL.` : (t => `Rate by your role (Schedule A): referral only ${t[0]}%, qualified introduction ${t[1]}%, full facilitation ${t[2]}%.`)(terms.tiers || [10, 15, 20]),
       terms.payout_per === 'deal' ? 'Every deal with a collected fee pays.' : 'One payout per client.',
       `Net ${terms.net_days || 15} after collection. Client refund within ${terms.clawback_days || 90} days reverses it.`,
       `No fee on self-referrals, owner-occupied homes, or clients registered by another partner in the last ${terms.lock_months || 24} months.`
@@ -923,21 +929,21 @@ details.terms summary{justify-content:center}
     alert('profile', n < 4);
     $('#pChecks').innerHTML = docs.map(([k, t, sub, done]) => `<div class="chk ${done ? 'done' : ''}"><span class="c">${done ? '<svg class="i" style="width:16px;height:16px;stroke-width:2.4"><use href="#i-check"/></svg>' : ''}</span><div><b>${t}</b><span>${esc(sub)}</span></div>
       ${k !== 'agreement' && !done ? `<label class="btn line sm up"><svg class="i"><use href="#i-up"/></svg>Upload<input type="file" data-kind="${k}"></label>` : ''}</div>`).join('');
-    const lo = T.flat_pct || 10, hi = Math.max(lo, T.rate_max_pct || lo);
+    const [lo, hi] = rateRange();
     const basis = T.fee_basis === 'all_gross' ? 'of the fees DOL earns on each client you refer' : 'of the consulting fees DOL collects from each client you refer';
-    const fee = +T.est_fee_pct || 0, rlo = me.rate || lo, rhi = me.rate || hi;
-    const ex = n => fee ? [n * fee / 100 * rlo / 100, n * fee / 100 * rhi / 100] : null;
+    const fee = +T.est_fee_pct || 0;
+    const ex = n => [n * fee / 100 * lo / 100, n * fee / 100 * hi / 100];
     const usd = n => '$' + Math.round(n).toLocaleString('en-US');
     const range = n => { const e = ex(n); return e[0] === e[1] ? usd(e[0]) : usd(e[0]) + ' to ' + usd(e[1]); };
     const calc = fee ? `<div class="calc"><label for="cAmt">Your deal size</label>
-        <div class="amt">$<input type="text" id="cAmt" inputmode="numeric" value="500,000" aria-label="Loan amount"></div>
-        <input type="range" id="cRng" min="100000" max="10000000" step="50000" value="500000" aria-label="Loan amount slider">
-        <div class="out" id="cOut">${range(500000)}<small>estimated to you on this deal</small></div></div>
-        <p class="sub2">Estimate based on a typical DOL fee of ${esc(fee)}% of the loan. You're paid on the fee DOL actually collects.</p>` : '';
+        <div class="amt">$<input type="text" id="cAmt" inputmode="numeric" value="250,000" aria-label="Loan amount"></div>
+        <input type="range" id="cRng" min="50000" max="5000000" step="25000" value="250000" aria-label="Loan amount slider">
+        <div class="out" id="cOut">${range(250000)}<small>estimated to you on this deal</small></div></div>
+        <p class="sub2">Estimate only, assuming a client fee of ${esc(fee)}% of the loan. Fees vary by deal. You're paid on the fee DOL actually collects from the client.</p>` : '';
     const earn = `<div class="agree earn${fee ? ' usd' : ''}"><b style="color:var(--text)">What You Earn</b>
-      ${fee ? `<p class="big"><span>${range(1000000)}</span> on a typical $1M deal.</p>${calc}` : ''}
+      ${calc}
       ${me.rate ? `<p class="big pct"><span>${esc(me.rate)}%</span> ${esc(basis)}.</p><p class="sub2">Your rate, set by DOL. A deal can carry its own rate if agreed.</p>`
-        : `<p class="big pct"><span>${esc(lo)}${hi > lo ? ' to ' + esc(hi) : ''}%</span> ${esc(basis)}${hi > lo ? ', depending on the deal' : ''}.</p><p class="sub2">${esc(lo)}% unless DOL sets a different rate with you.</p>`}
+        : `<p class="big pct"><span>${esc(lo)}${hi > lo ? ' to ' + esc(hi) : ''}%</span> ${esc(basis)}${hi > lo ? ', depending on your role in the deal' : ''}.</p><p class="sub2">${T.flat_pct ? esc(lo) + '% unless DOL sets a different rate with you.' : 'Referral only ' + esc((T.tiers || [10])[0]) + '%. Qualified introduction ' + esc((T.tiers || [0, 15])[1]) + '%. Full facilitation ' + esc((T.tiers || [0, 0, 20])[2]) + '%.'}</p>`}
       <ul><li>${T.payout_per === 'deal' ? 'Every deal with a collected fee pays.' : 'One payout per client.'}</li>
         <li>Paid Net ${esc(T.net_days || 15)} after DOL collects. Never on loan size or funding.</li><li>Each payout in your Wallet shows the rate used.</li></ul></div>`;
     $('#pAgree').innerHTML = earn + (me.agreement_accepted ? '' : `<div class="agree"><b style="color:var(--text)">Independent Referral Partner Agreement</b>
@@ -947,7 +953,7 @@ details.terms summary{justify-content:center}
       <p class="sub2">Need a copy? Email contact@dolcapsolutions.com.</p></div>`);
     const ca = $('#cAmt'), cr = $('#cRng');
     if (ca) {
-      const upd = (n, from) => { n = Math.max(0, Math.min(1e9, n || 0)); if (from !== 'r') cr.value = Math.min(1e7, Math.max(1e5, n)); if (from !== 't') ca.value = n.toLocaleString('en-US');
+      const upd = (n, from) => { n = Math.max(0, Math.min(1e9, n || 0)); if (from !== 'r') cr.value = Math.min(5e6, Math.max(5e4, n)); if (from !== 't') ca.value = n.toLocaleString('en-US');
         $('#cOut').innerHTML = (n ? range(n) : '$0') + '<small>estimated to you on this deal</small>'; };
       ca.oninput = () => upd(+ca.value.replace(/\D/g, ''), 't');
       ca.onblur = () => upd(+ca.value.replace(/\D/g, ''));
