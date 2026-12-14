@@ -444,11 +444,13 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
       el('div', {class: 'f2'}, field('Fee collected date', inp('fee_date', ymd(d.fee_date), 'date')), field('Client refund date', inp('refund_date', ymd(d.refund_date), 'date'))),
       chk('bp_verified', d.bp_verified, 'Business purpose documented'), chk('docs_complete', d.docs_complete, 'Docs complete'),
       el('div', {class: 'gate-msg' + (d.pay_gate ? '' : ' okm'), text: d.pay_gate ? 'Pays nothing yet: ' + d.pay_gate : 'Eligible to pay once a fee is collected.'}));
+    const start = {}; Object.keys(f).forEach(k => { const v = f[k].type === 'checkbox' ? (f[k].checked ? 'Yes' : '') : f[k].value; start[k] = k === 'rate_pct' && !+v ? '' : v; });
     const btn = el('button', {class: 'btn gold', text: 'Save'}), msg = el('small');
     btn.onclick = async () => {
-      const fields = {};
-      Object.keys(f).forEach(k => { fields[k] = f[k].type === 'checkbox' ? (f[k].checked ? 'Yes' : '') : f[k].value; });
-      if (fields.rate_pct !== undefined && !+fields.rate_pct) fields.rate_pct = '';
+      // Send only what this admin changed, so two people editing the same deal don't overwrite each other.
+      const fields = {}, val = k => { const v = f[k].type === 'checkbox' ? (f[k].checked ? 'Yes' : '') : f[k].value; return k === 'rate_pct' && !+v ? '' : v; };
+      Object.keys(f).forEach(k => { if (val(k) !== start[k]) fields[k] = val(k); });
+      if (!Object.keys(fields).length) { toast('No changes'); return; }
       btn.disabled = true; msg.textContent = 'Saving…';
       try {
         const r = await call('admin_update_deal', {deal_id: d.id, fields});
@@ -554,7 +556,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   /* ---------- start ---------- */
   function start() {
     $('#gate').hidden = true; $('#app').hidden = false; route(); load();
-    clearInterval(start.t); start.t = setInterval(() => { if (!document.hidden && !document.querySelector('.item.open')) load(true); }, 120000);
+    clearInterval(start.t); start.t = setInterval(() => { if (!document.hidden && view === 'today') load(true); }, 120000);
   }
   if (key) start(); else showGate('');
 })();
