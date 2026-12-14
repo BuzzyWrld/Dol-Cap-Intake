@@ -203,6 +203,14 @@ details.terms ul{margin:12px 0 0 18px;display:flex;flex-direction:column;gap:6px
 .agree label{display:flex;gap:12px;align-items:flex-start;color:var(--text);margin-bottom:14px;cursor:pointer}
 .agree.earn .big{font-size:15px;color:var(--text);margin-top:10px}
 .agree.earn .big span{font-family:var(--serif);font-variant-numeric:lining-nums;font-size:30px;color:var(--gold2);margin-right:4px}
+.calc{margin:14px 0 6px;padding:16px;border-radius:10px;background:var(--bg);border:1px solid var(--line2);text-align:center}
+.calc label{display:block;font-size:12.5px;color:var(--muted);margin:0 0 8px;cursor:default}
+.calc .amt{display:flex;align-items:center;justify-content:center;gap:6px;font-size:20px;color:var(--text)}
+.calc input[type=text]{width:170px;background:transparent;border:0;border-bottom:1px solid var(--line2);color:var(--text);font:inherit;font-size:22px;text-align:center;padding:4px 0;outline:none}
+.calc input[type=range]{width:100%;accent-color:var(--gold2);margin:12px 0 4px}
+.calc .out{font-family:var(--serif);font-variant-numeric:lining-nums;font-size:34px;color:var(--gold2);line-height:1.1;margin-top:8px}
+.calc .out small{display:block;font-family:var(--sans);font-size:12.5px;color:var(--muted);margin-top:4px}
+.agree.earn.usd .pct{font-size:13.5px;color:var(--muted)}.agree.earn.usd .pct span{font-family:var(--sans);font-size:13.5px;color:var(--text);font-weight:600;margin:0}
 .agree input{width:20px;height:20px;accent-color:var(--gold2);flex:none;margin-top:1px}
 
 /* ---------- gate ---------- */
@@ -785,7 +793,9 @@ details.terms summary{justify-content:center}
     },
     pay() {
       const r = me.rate ? `${me.rate}%` : T.flat_pct ? `${T.flat_pct}%${(T.rate_max_pct || 0) > T.flat_pct ? ' to ' + T.rate_max_pct + '% depending on the deal' : ''}` : 'your tier rate';
-      return `You earn <b>${esc(r)}</b> of the consulting fee DOL collects on your client. Paid Net ${esc(T.net_days || 15)} by ACH once your profile is complete. Track it under <b>Wallet</b>.`;
+      const f = +T.est_fee_pct || 0, lo = me.rate || T.flat_pct || 10, hi = me.rate || Math.max(lo, T.rate_max_pct || lo), u = n => '$' + Math.round(n).toLocaleString('en-US');
+      const eg = f ? ` A typical $1M deal pays you about <b>${u(1e6 * f / 100 * lo / 100)}${hi > lo ? ' to ' + u(1e6 * f / 100 * hi / 100) : ''}</b>. Try the calculator under <b>Profile</b>.` : '';
+      return `You earn <b>${esc(r)}</b> of the consulting fee DOL collects on your client.${eg} Paid Net ${esc(T.net_days || 15)} by ACH once your profile is complete. Track it under <b>Wallet</b>.`;
     },
     withdraw() { return 'Open the deal under <b>Deals</b> and tap <b>Withdraw it</b>. It leaves your list, and DOL keeps the record so it stays yours if it comes back.'; }
   };
@@ -915,9 +925,19 @@ details.terms summary{justify-content:center}
       ${k !== 'agreement' && !done ? `<label class="btn line sm up"><svg class="i"><use href="#i-up"/></svg>Upload<input type="file" data-kind="${k}"></label>` : ''}</div>`).join('');
     const lo = T.flat_pct || 10, hi = Math.max(lo, T.rate_max_pct || lo);
     const basis = T.fee_basis === 'all_gross' ? 'of the fees DOL earns on each client you refer' : 'of the consulting fees DOL collects from each client you refer';
-    const earn = `<div class="agree earn"><b style="color:var(--text)">What You Earn</b>
-      ${me.rate ? `<p class="big"><span>${esc(me.rate)}%</span> ${esc(basis)}.</p><p class="sub2">Your rate, set by DOL. A deal can carry its own rate if agreed.</p>`
-        : `<p class="big"><span>${esc(lo)}${hi > lo ? ' to ' + esc(hi) : ''}%</span> ${esc(basis)}${hi > lo ? ', depending on the deal' : ''}.</p><p class="sub2">${esc(lo)}% unless DOL sets a different rate with you.</p>`}
+    const fee = +T.est_fee_pct || 0, rlo = me.rate || lo, rhi = me.rate || hi;
+    const ex = n => fee ? [n * fee / 100 * rlo / 100, n * fee / 100 * rhi / 100] : null;
+    const usd = n => '$' + Math.round(n).toLocaleString('en-US');
+    const range = n => { const e = ex(n); return e[0] === e[1] ? usd(e[0]) : usd(e[0]) + ' to ' + usd(e[1]); };
+    const calc = fee ? `<div class="calc"><label for="cAmt">Your deal size</label>
+        <div class="amt">$<input type="text" id="cAmt" inputmode="numeric" value="500,000" aria-label="Loan amount"></div>
+        <input type="range" id="cRng" min="100000" max="10000000" step="50000" value="500000" aria-label="Loan amount slider">
+        <div class="out" id="cOut">${range(500000)}<small>estimated to you on this deal</small></div></div>
+        <p class="sub2">Estimate based on a typical DOL fee of ${esc(fee)}% of the loan. You're paid on the fee DOL actually collects.</p>` : '';
+    const earn = `<div class="agree earn${fee ? ' usd' : ''}"><b style="color:var(--text)">What You Earn</b>
+      ${fee ? `<p class="big"><span>${range(1000000)}</span> on a typical $1M deal.</p>${calc}` : ''}
+      ${me.rate ? `<p class="big pct"><span>${esc(me.rate)}%</span> ${esc(basis)}.</p><p class="sub2">Your rate, set by DOL. A deal can carry its own rate if agreed.</p>`
+        : `<p class="big pct"><span>${esc(lo)}${hi > lo ? ' to ' + esc(hi) : ''}%</span> ${esc(basis)}${hi > lo ? ', depending on the deal' : ''}.</p><p class="sub2">${esc(lo)}% unless DOL sets a different rate with you.</p>`}
       <ul><li>${T.payout_per === 'deal' ? 'Every deal with a collected fee pays.' : 'One payout per client.'}</li>
         <li>Paid Net ${esc(T.net_days || 15)} after DOL collects. Never on loan size or funding.</li><li>Each payout in your Wallet shows the rate used.</li></ul></div>`;
     $('#pAgree').innerHTML = earn + (me.agreement_accepted ? '' : `<div class="agree"><b style="color:var(--text)">Independent Referral Partner Agreement</b>
@@ -925,6 +945,14 @@ details.terms summary{justify-content:center}
       <label><input type="checkbox" id="agreeBox"> I have signed the Independent Referral Partner Agreement and agree to its terms.</label>
       <button class="btn gold sm" id="agreeBtn" disabled>Accept</button>
       <p class="sub2">Need a copy? Email contact@dolcapsolutions.com.</p></div>`);
+    const ca = $('#cAmt'), cr = $('#cRng');
+    if (ca) {
+      const upd = (n, from) => { n = Math.max(0, Math.min(1e9, n || 0)); if (from !== 'r') cr.value = Math.min(1e7, Math.max(1e5, n)); if (from !== 't') ca.value = n.toLocaleString('en-US');
+        $('#cOut').innerHTML = (n ? range(n) : '$0') + '<small>estimated to you on this deal</small>'; };
+      ca.oninput = () => upd(+ca.value.replace(/\D/g, ''), 't');
+      ca.onblur = () => upd(+ca.value.replace(/\D/g, ''));
+      cr.oninput = () => upd(+cr.value, 'r');
+    }
     const box = $('#agreeBox'); if (box) { box.onchange = () => { $('#agreeBtn').disabled = !box.checked; }; $('#agreeBtn').onclick = acceptAgreement; }
   }
   async function acceptAgreement() {
