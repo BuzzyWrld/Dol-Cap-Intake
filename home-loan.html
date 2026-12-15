@@ -154,7 +154,7 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
     // are kept on this device until the server confirms, and resend on the next visit if the network drops.
     const t = new Date(), two = n => String(n).padStart(2, '0');
     deal.deal_id = 'DOL-' + two(t.getFullYear() % 100) + two(t.getMonth() + 1) + two(t.getDate()) + '-' + Array.from({length: 4}, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
-    const body = JSON.stringify({form: 'home_loan', ref, deal, website: f.website.value});
+    const body = JSON.stringify({form: 'home_loan', ref, src: window.DOL_SRC || '', deal, website: f.website.value});
     try { localStorage.setItem(PEND, body); } catch (_) {}
     $('#apply').href = CCM; $('#ref').textContent = 'Saving your answers';
     $('#ask').hidden = true; $('#done').hidden = false; window.scrollTo(0, 0);

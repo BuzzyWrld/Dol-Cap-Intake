@@ -19,7 +19,7 @@ No browser needed. One HTTPS POST submits a deal.
 
 - Endpoint: `https://script.google.com/macros/s/AKfycbzJNh-3RLbzQEVmlVg15etLDqdBzdFNt2Py1hKWqd_SwmpZIS3tNZGjM-UpbXbbYOrY/exec`
 - Method: POST. Header: `Content-Type: text/plain;charset=utf-8`. Body: JSON. Follow redirects.
-- Body: `{"deal": {...fields from deal-schema.json...}, "ref": "<partner ref code, optional>"}`
+- Body: `{"deal": {...fields from deal-schema.json...}, "ref": "<partner ref code, optional>", "src": "<source tag, optional, e.g. connector:deal>"}`
 - Response: `{"ok": true, "deal_id": "DOL-YYMMDD-XXXX"}` or `{"ok": false, "error": "..."}`
 
 ```

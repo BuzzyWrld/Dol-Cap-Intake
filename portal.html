@@ -562,7 +562,7 @@ details.terms summary{justify-content:center}
     btn.disabled = true;
     try {
       if (!step2) {
-        const j = await api({action: 'signup', ref: joinCode || '', name: data.name, company: data.company, email: data.email, phone: data.phone, website: data.website});
+        const j = await api({action: 'signup', ref: joinCode || '', src: window.DOL_SRC || '', name: data.name, company: data.company, email: data.email, phone: data.phone, website: data.website});
         if (!j.ok) throw new Error(j.error);
         ['name', 'company', 'phone'].forEach(k => { f[k].hidden = true; }); f.email.readOnly = true;
         f.code.hidden = false; f.code.focus(); btn.textContent = 'Open Portal';
