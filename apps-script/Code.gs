@@ -243,7 +243,7 @@ function publicRep_(r) {
 /** Intake form and portal post here (text/plain JSON). A post with no action is a deal submission. */
 // Reads run side by side. Only actions that write take the script lock, so one partner's page load never waits behind another's.
 const READ_ACTIONS = {ping: 1, boot: 1, me: 1, pipeline: 1, referrals: 1, wallet: 1, claimables: 1, messages: 1, login_start: 1, admin_start: 1, admin_overview: 1, admin_payouts: 1};
-const BACKEND_VERSION = 'perf-1';
+const BACKEND_VERSION = 'perf-2';
 function doPost(e) {
   resetRequest_();
   let p = {};
@@ -476,7 +476,7 @@ function signup_(p) {
   if (found) {
     // Details and the inviting partner apply only when the inbox owner enters the code (see loginVerify_).
     if (found['Status'] === 'Pending') cache.put('sd_' + h, JSON.stringify(details), 3600);
-    if (found['Status'] === 'Active' || found['Status'] === 'Pending') sendCode_(email);
+    if (found['Status'] === 'Active' || found['Status'] === 'Pending') sendCode_(email, '', found['Status'] === 'Active' ? found['Phone'] : '');
     return {ok: true}; // same answer, nothing leaks
   }
   if (!budget_('signup', 40)) return {ok: false, error: 'busy'};
@@ -834,6 +834,7 @@ const SETTING_DEFAULTS = [
   ['alert_emails', 'contact@dolcapsolutions.com, mani@dolcapsolutions.com, ryan@dolcapsolutions.com', 'Who gets deal, signup, upload and payout alerts. Comma separated. Add or remove addresses here; no code change needed.'],
   ['admin_emails', 'mani@dolcapsolutions.com, ryan@dolcapsolutions.com', 'Who can sign in to the master portal (intake.dolcapsolutions.com/admin). Comma separated. Add other inboxes here, never in the code. Removing an address signs it out on its next request.'],
   ['send_from', 'contact@dolcapsolutions.com', 'Address every portal email comes from. Must be a verified "Send mail as" alias in the Gmail of the account that owns this script; if it is not, emails fall back to that account\'s own address.'],
+  ['sms_codes', 'No', 'Yes = also text the sign-in code to an Active partner\'s phone on file (never a number typed at signup). Needs Twilio keys in Apps Script > Project Settings > Script properties: TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM.'],
   ['email_iso_receipt', 'Yes', 'Yes = email a receipt with a "track it in your portal" link to anyone who submits on the public form.']
 ];
 
@@ -1136,7 +1137,7 @@ function loginStart_(p) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return {ok: false, error: 'email'};
   const cache = CacheService.getScriptCache(), h = hash_(email);
   const rep = records_(repsSheet_()).filter(r => String(r['Email']).toLowerCase() === email && (r['Status'] === 'Active' || r['Status'] === 'Pending'))[0];
-  if (rep) sendCode_(email);
+  if (rep) sendCode_(email, '', rep['Status'] === 'Active' ? rep['Phone'] : '');
   return {ok: true}; // same answer whether or not the email is on file
 }
 /** Email a 6-digit code (10 minutes, one per minute per email). */
@@ -1148,29 +1149,67 @@ function budget_(name, max) {
   cache.put(k, String(n + 1), 21600); return true;
 }
 function onceFor_(k, ttl) { const c = CacheService.getScriptCache(); if (c.get(k)) return false; c.put(k, '1', ttl); return true; }
-function sendCode_(email, ns) {
+const ADMIN_URL = 'https://intake.dolcapsolutions.com/admin';
+/**
+ * Emails a 6-digit code plus a one-tap sign-in link (both last 10 minutes, one use, one per minute per email).
+ * The code leads the subject and sits alone on a line so iPhone and Gmail offer "Copy code".
+ * phone: only a number already on file for an Active partner. Never a number typed at signup, or a stranger could prove someone else's email.
+ */
+function sendCode_(email, ns, phone) {
   const cache = CacheService.getScriptCache(), h = hash_((ns ? ns + '|' : '') + email);
   if (!cache.get('lc_cool_' + h) && Number(cache.get('lf_' + h) || 0) < 10 && budget_('code', 60)) {
-    const code = String(100000 + Math.floor(Math.random() * 900000));
-    cache.put('lc_' + h, JSON.stringify({h: hash_(code), n: 0}), 600);
+    const code = String(100000 + Math.floor(Math.random() * 900000)), token = newKey_(), th = hash_(token);
+    cache.put('lc_' + h, JSON.stringify({h: hash_(code), n: 0, m: th}), 600);
+    cache.put('ml_' + th, JSON.stringify({e: email, ns: ns || ''}), 600);
     cache.put('lc_cool_' + h, '1', 60);
+    const link = (ns === 'admin' ? ADMIN_URL : PORTAL_URL) + '#m=' + token;
     try {
-      mail_({to: email, replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions', subject: (ns === 'admin' ? 'Your DOL master portal code: ' : 'Your portal code: ') + code,
-        body: 'Your DOL Capital Solutions portal sign-in code is ' + code + '. It expires in 10 minutes.\n\nIf you did not ask for it, ignore this email.'});
+      mail_({to: email, replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions',
+        subject: code + ' is your DOL ' + (ns === 'admin' ? 'master portal' : 'portal') + ' code',
+        body: code + '\n\nis your DOL Capital Solutions sign-in code. It expires in 10 minutes.\n\nOr tap to sign in on this device:\n' + link +
+          '\n\nIf you did not ask for it, ignore this email.'});
     } catch (err) { console.error(err); }
+    if (phone && !ns) sendSms_(phone, code + ' is your DOL portal code. It expires in 10 minutes.\n\n@intake.dolcapsolutions.com #' + code);
   }
 }
-function loginVerify_(p) {
+/** Texts go out only when Settings > sms_codes is Yes and Twilio keys are in Script properties (TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM). */
+function sendSms_(phone, text) {
+  try {
+    if (!yes_(settings_().sms_codes)) return false;
+    const props = PropertiesService.getScriptProperties(), sid = props.getProperty('TWILIO_SID'), tok = props.getProperty('TWILIO_TOKEN'), from = props.getProperty('TWILIO_FROM');
+    if (!sid || !tok || !from) return false;
+    const d = String(phone || '').replace(/\D/g, '');
+    const to = d.length === 10 ? '+1' + d : d.length === 11 && d[0] === '1' ? '+' + d : String(phone).trim().indexOf('+') === 0 && d.length >= 8 ? '+' + d : '';
+    if (!to || !budget_('sms', 40)) return false;
+    const res = UrlFetchApp.fetch('https://api.twilio.com/2010-04-01/Accounts/' + encodeURIComponent(sid) + '/Messages.json', {
+      method: 'post', payload: {To: to, From: from, Body: text}, muteHttpExceptions: true,
+      headers: {Authorization: 'Basic ' + Utilities.base64Encode(sid + ':' + tok)}});
+    if (res.getResponseCode() >= 300) { console.error('SMS failed ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 300)); return false; }
+    return true;
+  } catch (err) { console.error(err); return false; }
+}
+/** Checks a typed code, or a one-tap link token, for this namespace ('' partners, 'admin'). Returns {email} or {error}. */
+function checkCode_(p, ns) {
+  const cache = CacheService.getScriptCache(), pre = ns ? ns + '|' : '';
+  if (p.magic) {
+    const mk = 'ml_' + hash_(String(p.magic)), m = JSON.parse(cache.get(mk) || 'null');
+    if (!m || m.ns !== (ns || '')) return {error: 'expired'};
+    const h = hash_(pre + m.e); cache.remove(mk); cache.remove('lc_' + h); cache.remove('lf_' + h);
+    return {email: m.e};
+  }
   const email = String(p.email || '').trim().toLowerCase(), code = String(p.code || '').replace(/\D/g, '');
-  const cache = CacheService.getScriptCache(), h = hash_(email);
-  const entry = JSON.parse(cache.get('lc_' + h) || 'null');
-  const fails = Number(cache.get('lf_' + h) || 0);
-  if (fails >= 10) return {ok: false, error: 'too_many'}; // locked for 6 hours across new codes
-  if (!entry) return {ok: false, error: 'expired'};
-  if (entry.n >= 5) { cache.remove('lc_' + h); return {ok: false, error: 'too_many'}; }
-  if (hash_(code) !== entry.h) { entry.n++; cache.put('lc_' + h, JSON.stringify(entry), 600); cache.put('lf_' + h, String(fails + 1), 21600); return {ok: false, error: 'bad_code'}; }
-  cache.remove('lf_' + h);
-  cache.remove('lc_' + h);
+  const h = hash_(pre + email), entry = JSON.parse(cache.get('lc_' + h) || 'null'), fails = Number(cache.get('lf_' + h) || 0);
+  if (fails >= 10) return {error: 'too_many'}; // locked for 6 hours across new codes
+  if (!entry) return {error: 'expired'};
+  if (entry.n >= 5) { cache.remove('lc_' + h); return {error: 'too_many'}; }
+  if (hash_(code) !== entry.h) { entry.n++; cache.put('lc_' + h, JSON.stringify(entry), 600); cache.put('lf_' + h, String(fails + 1), 21600); return {error: 'bad_code'}; }
+  cache.remove('lf_' + h); cache.remove('lc_' + h); if (entry.m) cache.remove('ml_' + entry.m); // the link dies with the code
+  return {email: email};
+}
+function loginVerify_(p) {
+  const chk = checkCode_(p, '');
+  if (chk.error) return {ok: false, error: chk.error};
+  const email = chk.email, cache = CacheService.getScriptCache(), h = hash_(email);
   const rs = repsSheet_();
   const rep = records_(rs).filter(r => String(r['Email']).toLowerCase() === email && (r['Status'] === 'Active' || r['Status'] === 'Pending'))[0];
   if (!rep) return {ok: false, error: 'expired'};
@@ -1246,14 +1285,9 @@ function adminStart_(p) {
   return {ok: true}; // same answer either way
 }
 function adminVerify_(p) {
-  const email = String(p.email || '').trim().toLowerCase(), code = String(p.code || '').replace(/\D/g, '');
-  const cache = CacheService.getScriptCache(), h = hash_('admin|' + email);
-  const entry = JSON.parse(cache.get('lc_' + h) || 'null'), fails = Number(cache.get('lf_' + h) || 0);
-  if (fails >= 10) return {ok: false, error: 'too_many'};
-  if (!entry) return {ok: false, error: 'expired'};
-  if (entry.n >= 5) { cache.remove('lc_' + h); return {ok: false, error: 'too_many'}; }
-  if (hash_(code) !== entry.h) { entry.n++; cache.put('lc_' + h, JSON.stringify(entry), 600); cache.put('lf_' + h, String(fails + 1), 21600); return {ok: false, error: 'bad_code'}; }
-  cache.remove('lc_' + h); cache.remove('lf_' + h);
+  const chk = checkCode_(p, 'admin');
+  if (chk.error) return {ok: false, error: chk.error};
+  const email = chk.email;
   if (adminEmails_().indexOf(email) < 0) return {ok: false, error: 'expired'};
   const props = PropertiesService.getScriptProperties(), all = props.getProperties(), now = Date.now();
   Object.keys(all).forEach(k => { if (k.indexOf('adm_') !== 0) return; let v = null; try { v = JSON.parse(all[k]); } catch (_) {} if (!v || v.exp < now) props.deleteProperty(k); });
