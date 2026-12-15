@@ -243,6 +243,9 @@ STATES = [
 ]
 
 
+PASS_SRC = """<script>(()=>{const s=(new URLSearchParams(location.search).get('src')||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,40);if(!s)return;document.querySelectorAll('a[href^="/?"],a[href^="/home-loan?"]').forEach(a=>{const u=new URL(a.href);u.searchParams.set('src',s);a.href=u.pathname+u.search;});})();</script>"""
+
+
 def esc(s):
     return html.escape(s, quote=True)
 
@@ -300,6 +303,7 @@ def foot(related_html):
 <p class="fine">{esc(DISCLAIMER)} Buying or refinancing a home you will live in? Use our <a href="/home-loan?src=seo_program_fine">home loan check</a>, served by a licensed residential lending partner.</p>
 <p class="updated">Updated {UPDATED_TEXT}</p>
 </div>
+{PASS_SRC}
 </body>
 </html>
 """
@@ -527,6 +531,7 @@ def hub_page():
 <p class="fine">{esc(DISCLAIMER)} Buying or refinancing a home you will live in? Use our <a href="/home-loan?src=seo_hub_fine">home loan check</a>.</p>
 <p class="updated">Updated {UPDATED_TEXT}</p>
 </div>
+{PASS_SRC}
 </body>
 </html>
 """
