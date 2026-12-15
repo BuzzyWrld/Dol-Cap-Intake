@@ -817,6 +817,9 @@ JSON with the field names works too.'></textarea>
 
   // ---- portal embed + referral links ----
   const qs = new URLSearchParams(location.search);
+  // campaign tag from program pages, ads and partner links (?src=...). Rides in Notes until the backend maps it.
+  let srcTag = (qs.get('src') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+  try { if (srcTag) sessionStorage.setItem('dol_src', srcTag); else srcTag = sessionStorage.getItem('dol_src') || ''; } catch (_) {}
   const embed = qs.get('embed') === '1' && window.parent !== window;
   let repKey = null, refCode = null;
   const lockIso = rep => {
@@ -880,6 +883,7 @@ JSON with the field names works too.'></textarea>
   async function submit() {
     for (let s = 0; s < 3; s++) if (!check(s)) { show(s); return {ok:false, error:'validation', step:s}; }
     const d = getDeal(); let id = newId(); d.deal_id = id; d.submitted_at = new Date().toISOString();
+    if (srcTag) { d.src = srcTag; if (!String(d.notes || '').includes('Source tag: ')) d.notes = (d.notes ? d.notes + '\n' : '') + 'Source tag: ' + srcTag; }
     let text = sheetText(d, id);
     const btn = $('#submit'); btn.disabled = true; btn.firstChild.textContent = 'Sending… ';
     let ok = false, applyUrl = '';
@@ -1093,7 +1097,7 @@ JSON with the field names works too.'></textarea>
   });
 
   // URL prefill
-  const qp = Object.fromEntries(new URLSearchParams(location.search)); delete qp.mode; delete qp.embed; delete qp.ref;
+  const qp = Object.fromEntries(new URLSearchParams(location.search)); delete qp.mode; delete qp.embed; delete qp.ref; delete qp.src; Object.keys(qp).forEach(k => k.startsWith('utm_') && delete qp[k]);
   if (qp.docs_ready) qp.docs_ready = qp.docs_ready.split(',');
   if (Object.keys(qp).length) fill(qp);
 
