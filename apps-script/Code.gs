@@ -676,7 +676,7 @@ function menuFlagDuplicates() {
   SpreadsheetApp.getUi().alert(n + ' possible duplicate(s) flagged in the "Possible duplicate" column. Nothing was deleted.');
 }
 
-function doGet() { return json_({ok: true, service: 'DOL Deal Desk CRM'}); }
+function doGet() { return json_({ok: true, service: 'DOL Deal Desk CRM', version: BACKEND_VERSION}); } // open the web app URL to see which version is live
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 /* ---------- admin menu in the Sheet ---------- */
