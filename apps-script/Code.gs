@@ -15,23 +15,35 @@
 /** Who gets deal, signup, upload and payout alerts: Settings tab > alert_emails (comma separated), plus Script property NOTIFY_EXTRA. */
 /** Every email goes through here so partners see the DOL address, not the script owner's (Settings > send_from). */
 let aliases_ = null;
-function mail_(m) {
+/** Settings send_from if it is a verified Gmail "Send mail as" alias of the script owner, else ''. */
+function fromAlias_() {
   let from = '';
   try { from = String(settings_().send_from || '').trim().toLowerCase(); } catch (_) {}
+  if (!from) return '';
+  try {
+    if (aliases_ === null) {
+      const c = CacheService.getScriptCache(), hit = c.get('gm_aliases');
+      aliases_ = hit !== null ? JSON.parse(hit) : GmailApp.getAliases().map(a => String(a).toLowerCase());
+      if (hit === null) c.put('gm_aliases', JSON.stringify(aliases_), 21600);
+    }
+    return aliases_.indexOf(from) >= 0 ? from : '';
+  } catch (err) { console.error(err); return ''; }
+}
+function mail_(m) {
+  const from = fromAlias_();
   if (from) {
     try {
-      if (aliases_ === null) {
-        const c = CacheService.getScriptCache(), hit = c.get('gm_aliases');
-        aliases_ = hit !== null ? JSON.parse(hit) : GmailApp.getAliases().map(a => String(a).toLowerCase());
-        if (hit === null) c.put('gm_aliases', JSON.stringify(aliases_), 21600);
-      }
-      if (aliases_.indexOf(from) >= 0) {
-        GmailApp.sendEmail(m.to, m.subject, m.body, {from: from, name: m.name || 'DOL Capital Solutions', replyTo: m.replyTo || from});
-        return;
-      }
+      GmailApp.sendEmail(m.to, m.subject, m.body, {from: from, name: m.name || 'DOL Capital Solutions', replyTo: m.replyTo || from});
+      return;
     } catch (err) { console.error(err); }
   }
   MailApp.sendEmail(Object.assign({name: 'DOL Capital Solutions'}, m));
+}
+/** Saves a Gmail DRAFT for a principal to review and send. Nothing is sent. Returns the draft id. */
+function draft_(m) {
+  const from = fromAlias_(), o = {name: 'DOL Capital Solutions'};
+  if (from) { o.from = from; o.replyTo = from; }
+  return GmailApp.createDraft(m.to, m.subject, m.body, o).getId();
 }
 function notifyTo_() {
   let list = '';
@@ -77,7 +89,11 @@ const COLUMNS = [
   // Test rows (email with +doltest, or name starting DOL Test): no alerts, no CCM handoff, left out of admin totals.
   ['Test', 'test', 55],
   // Where the deal came from, from ?src= on the link (for example leo-meta, lender-decline, connector:partner). Scored on the Sources tab.
-  ['Source tag', 'src', 140]
+  ['Source tag', 'src', 140],
+  // Deal ops: who the deal is waiting on (Client, Lender, DOL, ISO) and since when. The hourly sweep fills Ops flag:
+  // DOL over 4 business hours is flagged and emailed to the principals once; Client, Lender and ISO get a chase DRAFT every 48 hours.
+  // Chase to = the email a chase draft goes to (blank: the ISO email for Client and ISO waits; Lender waits need it filled).
+  ['Waiting on', 'waiting_on', 90], ['Waiting since', 'waiting_since', 110], ['Chase to', 'chase_to', 170], ['Last chase', 'last_chase', 110], ['Ops flag', 'ops_flag', 240]
 ];
 const REP_COLUMNS = ['Rep ID', 'Name', 'Company', 'Email', 'Phone', 'Ref code', 'Parent rep ID', 'Status', 'Key hash', 'Key issued', 'Created', 'Notes',
   'Agreement accepted', 'Agreement version', 'W-9 verified', 'ID verified', 'Bank verified', 'Docs folder',
@@ -131,7 +147,7 @@ function cell_(key, d) {
   if (v === undefined || v === null) return '';
   if (Array.isArray(v)) return v.join(', ');
   if (LABELS[key] && LABELS[key][v]) return LABELS[key][v];
-  if (key === 'received' || key === 'close_date' || key === 'status_updated' || key === 'fee_date' || key === 'refund_date') { const dt = new Date(String(v).length === 10 ? v + 'T12:00:00' : v); return isNaN(dt) ? v : dt; }
+  if (key === 'received' || key === 'close_date' || key === 'status_updated' || key === 'fee_date' || key === 'refund_date' || key === 'waiting_since' || key === 'last_chase') { const dt = new Date(String(v).length === 10 ? v + 'T12:00:00' : v); return isNaN(dt) ? v : dt; }
   return v;
 }
 /** Text that starts with = + - @ (or a tab/CR) would run as a Sheets formula. Store it as plain text. */
@@ -253,7 +269,7 @@ function publicRep_(r) {
 /** Intake form and portal post here (text/plain JSON). A post with no action is a deal submission. */
 // Reads run side by side. Only actions that write take the script lock, so one partner's page load never waits behind another's.
 const READ_ACTIONS = {ping: 1, boot: 1, me: 1, pipeline: 1, referrals: 1, wallet: 1, claimables: 1, messages: 1, login_start: 1, admin_start: 1, admin_overview: 1, admin_payouts: 1};
-const BACKEND_VERSION = 'ops-1';
+const BACKEND_VERSION = 'ops-2';
 function doPost(e) {
   resetRequest_();
   let p = {};
@@ -357,6 +373,7 @@ function boot_(rep) {
 function warmUp() {
   resetRequest_();
   try { withLock_(() => recalcPayouts_()); } catch (err) { console.error(err); }
+  try { if (due_('ops_triggers_' + BACKEND_VERSION)) ensureOpsTriggers_(); } catch (err) { console.error(err); } // new deploys turn the sweep on by themselves
 }
 
 function submit_(p) {
@@ -401,7 +418,8 @@ function submit_(p) {
   }
   if (!d.iso_email) return {ok: false, error: 'missing required fields'};
   d.src = cleanSrc_(p.src || d.src, p.src_type || d.src_type); delete d.src_type;
-  ['dup_of', 'attr_status', 'attr_note', 'attribution', 'hold_reason', 'needs', 'docs_folder', 'tier', 'rate_pct', 'withdraw_reason', 'bp_verified', 'docs_complete', 'fee_client', 'fee_lender', 'fee_date', 'refund_date'].forEach(k => { delete d[k]; });
+  ['dup_of', 'attr_status', 'attr_note', 'attribution', 'hold_reason', 'needs', 'docs_folder', 'tier', 'rate_pct', 'withdraw_reason', 'bp_verified', 'docs_complete', 'fee_client', 'fee_lender', 'fee_date', 'refund_date',
+    'waiting_on', 'waiting_since', 'chase_to', 'last_chase', 'ops_flag'].forEach(k => { delete d[k]; });
   const sh = sheet_();
   const hdrs = ensureHeaders_(sh);
   d.attribution = attribution_(d, existing);
@@ -414,6 +432,7 @@ function submit_(p) {
     d.routed = CCM_ROUTE; d.lender = 'David Schley (CCM)';
     d.next_step = 'Borrower applies at the CCM link (URLA). Confirm with David that it came in.';
   }
+  if (!test && !d.routed) { d.waiting_on = 'DOL'; d.waiting_since = d.received; } // a new deal waits on DOL until someone reviews it
   sh.appendRow(toRow_(d, hdrs));
   try { CacheService.getScriptCache().removeAll([OVERVIEW_CACHE, PAYOUTS_FRESH]); } catch (_) {} // settings did not change: keep them cached
   const row = sh.getLastRow();
@@ -736,6 +755,7 @@ function onOpen() {
     .addItem('Flag possible duplicate deals', 'menuFlagDuplicates')
     .addItem('Apply approved claims', 'menuApplyClaims')
     .addItem('Score sources (Sources tab)', 'menuScoreSources')
+    .addItem('Run deal ops sweep now', 'menuOpsSweep')
     .addItem('Open payout settings', 'menuSettings')
     .addSeparator()
     .addItem('Turn on status-change tracking and emails', 'installStatusTrigger')
@@ -816,6 +836,7 @@ function installStatusTrigger() {
   ScriptApp.newTrigger('onDealEdit').forSpreadsheet(ss).onEdit().create();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'warmUp').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('warmUp').timeBased().everyMinutes(10).create();
+  ensureOpsTriggers_(true); ensureWaitingValidation_(sheet_());
   ensureHeaders_(sheet_()); ensureStatusValidation_(sheet_(), true); protectDealIds_(sheet_()); repsSheet_(); settings_(); timelineSheet_(); uploadsSheet_(); payoutsSheet_(); claimsSheet_();
   SpreadsheetApp.getUi().alert('Done. When you change a deal\'s Status, Rep update or Needs, the partner\'s portal updates and (if notify_partners is Yes in Settings) they get an email. Fee columns recalculate payouts.');
 }
@@ -836,6 +857,10 @@ function onDealEdit_(e, sh) {
   if (hit('Status') || hit('Rep update') || hit('Needs')) {
     const su = h.indexOf('Status updated') + 1;
     if (su) sh.getRange(e.range.getRow(), su, e.range.getNumRows(), 1).setValue(new Date());
+  }
+  if (hit('Waiting on')) { // a new owner restarts the clock and the chase cycle
+    const r0 = e.range.getRow(), nr = e.range.getNumRows();
+    [['Waiting since', new Date()], ['Last chase', ''], ['Ops flag', '']].forEach(([name, v]) => { const c = h.indexOf(name) + 1; if (c) sh.getRange(r0, c, nr, 1).setValue(v); });
   }
   const single = e.range.getNumRows() === 1 && e.range.getNumColumns() === 1;
   if (single && (hit('Status') || hit('Needs'))) {
@@ -891,7 +916,13 @@ const SETTING_DEFAULTS = [
   ['send_from', 'contact@dolcapsolutions.com', 'Address every portal email comes from. Must be a verified "Send mail as" alias in the Gmail of the account that owns this script; if it is not, emails fall back to that account\'s own address.'],
   ['ccm_apply_url', 'https://app.crosscountrymortgage.com/#/signup?referrerId=david.schley%40ccm.com', 'Borrower application link for residential (owner-occupied) deals: David Schley, CrossCountry Mortgage. Shown after the form is sent and in the partner portal. No referral fee is paid on these deals (RESPA Section 8).'],
   ['sms_codes', 'No', 'Yes = also text the sign-in code to an Active partner\'s phone on file (never a number typed at signup). Needs Twilio keys in Apps Script > Project Settings > Script properties: TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM.'],
-  ['email_iso_receipt', 'Yes', 'Yes = email a receipt with a "track it in your portal" link to anyone who submits on the public form.']
+  ['email_iso_receipt', 'Yes', 'Yes = email a receipt with a "track it in your portal" link to anyone who submits on the public form.'],
+  ['dol_sla_hours', 4, 'Deal ops: business hours a deal may wait on DOL before it is flagged and the principals get one alert.'],
+  ['chase_hours', 48, 'Deal ops: hours a deal may wait on the Client, Lender or ISO before a follow-up email is DRAFTED in Gmail for approval. Drafts are never sent automatically.'],
+  ['business_hours', '9-18', 'Deal ops: business hours in New York time, Monday to Friday, as start-end on a 24 hour clock.'],
+  ['holidays', '2026-12-25, 2027-01-01', 'Deal ops: dates (yyyy-mm-dd, comma separated) that do not count as business days.'],
+  ['ops_alerts', 'Yes', 'Yes = email the principals (admin_emails) when a deal crosses the DOL time limit. One email per deal per wait.'],
+  ['chase_drafts', 'Yes', 'Yes = draft 48 hour chase emails in Gmail Drafts for approval. No = flag only.']
 ];
 
 function tab_(name, headers) {
@@ -914,7 +945,7 @@ function settings_() {
   const add = SETTING_DEFAULTS.filter(d => !(d[0] in have));
   if (add.length) { sh.getRange(sh.getLastRow() + 1, 1, add.length, 3).setValues(add); sh.setColumnWidth(3, 520); }
   const out = {}; SETTING_DEFAULTS.forEach(d => { out[d[0]] = d[0] in have && have[d[0]] !== '' ? have[d[0]] : d[1]; });
-  ['flat_pct', 'rate_max_pct', 'est_fee_pct', 'tier_1_pct', 'tier_2_pct', 'tier_3_pct', 'default_tier', 'referral_override_pct', 'attribution_lock_months', 'net_days', 'clawback_days']
+  ['flat_pct', 'rate_max_pct', 'est_fee_pct', 'tier_1_pct', 'tier_2_pct', 'tier_3_pct', 'default_tier', 'referral_override_pct', 'attribution_lock_months', 'net_days', 'clawback_days', 'dol_sla_hours', 'chase_hours']
     .forEach(k => { out[k] = num_(out[k]) || 0; });
   out.fee_basis = String(out.fee_basis).trim() === 'all_gross' ? 'all_gross' : 'client_collected';
   out.payout_per = String(out.payout_per).trim() === 'deal' ? 'deal' : 'client';
@@ -1325,7 +1356,7 @@ const ADMIN_LOG_SHEET = 'Admin log';
 const ADMIN_DEAL_FIELDS = {status: 'Status', next_step: 'Next step', needs: 'Needs', rep_update: 'Rep update', hold_reason: 'Hold reason',
   lender: 'Lender', tier: 'Tier', rate_pct: 'Rate %', bp_verified: 'Business purpose', docs_complete: 'Docs complete',
   fee_client: 'Fee collected (client)', fee_lender: 'Fee from lender', fee_date: 'Fee collected date', refund_date: 'Client refund date',
-  attr_status: 'Attribution status', attr_note: 'Attribution note', rep_id: 'Rep ID', routed: 'Routed to'};
+  attr_status: 'Attribution status', attr_note: 'Attribution note', rep_id: 'Rep ID', routed: 'Routed to', waiting_on: 'Waiting on', chase_to: 'Chase to'};
 const ADMIN_DATE_FIELDS = {fee_date: 1, refund_date: 1};
 const ADMIN_YES_FIELDS = {bp_verified: 1, docs_complete: 1};
 
@@ -1416,7 +1447,9 @@ function adminOverview_(who) {
       fee_client: num_(r['Fee collected (client)']), fee_lender: num_(r['Fee from lender']),
       fee_date: iso_(r['Fee collected date']), refund_date: iso_(r['Client refund date']),
       notes: String(r['Notes'] || '').slice(0, 1500), docs_link: r['Docs link'] || '', docs_folder: r['Docs folder'] || '',
-      uploads: ups[r['Deal ID']] || [], pay_gate: gate_(r), routed: String(r['Routed to'] || ''), test: yes_(r['Test'])};
+      uploads: ups[r['Deal ID']] || [], pay_gate: gate_(r), routed: String(r['Routed to'] || ''), test: yes_(r['Test']),
+      waiting_on: waitingOn_(r), waiting_since: iso_(waitingSince_(r)), waiting_biz_hours: open && waitingOn_(r) === 'DOL' ? Math.round(bizHours_(waitingSince_(r), new Date(now), S) * 10) / 10 : null,
+      chase_to: r['Chase to'] || '', last_chase: iso_(r['Last chase']), ops_flag: String(r['Ops flag'] || '')};
   }).sort((x, y) => String(y.received).localeCompare(String(x.received)));
   const repOut = reps.map(r => ({rep_id: r['Rep ID'], name: r['Name'] || '', company: r['Company'] || '', email: r['Email'] || '', phone: r['Phone'] || '',
     status: r['Status'] || '', parent: r['Parent rep ID'] || '', parent_name: names[r['Parent rep ID']] || '', created: iso_(r['Created']),
@@ -1441,7 +1474,8 @@ function adminOverview_(who) {
       holds: open.filter(d => d.hold_reason).length, dups: real.filter(d => d.dup_of && !/^(Dead|Withdrawn)$/.test(d.status)).length,
       claims: claims.filter(c => c.status === 'Pending').length, payable: payouts.filter(x => x.status === 'Payable').reduce((s, x) => s + x.amount, 0),
       pending_reps: repOut.filter(r => r.status === 'Pending').length, unread: msgs.filter(m => !m.read).length,
-      withdrawn: real.filter(d => d.status === 'Withdrawn').length, tests: deals.length - real.length}};
+      withdrawn: real.filter(d => d.status === 'Withdrawn').length, tests: deals.length - real.length,
+      dol_overdue: open.filter(d => d.waiting_on === 'DOL' && d.waiting_biz_hours > S.dol_sla_hours).length, no_owner: open.filter(d => !d.waiting_on && !d.routed).length}};
   lap.total = Date.now() - t0;
   if (DEBUG_TIMING) { console.log('adminOverview_ ms ' + JSON.stringify(lap)); out._timing = lap; }
   cachePutBig_(OVERVIEW_CACHE, JSON.stringify(out), OVERVIEW_TTL);
@@ -1461,6 +1495,8 @@ function adminUpdateDeal_(who, p) {
     if (k === 'status' && STATUSES.indexOf(v) < 0) return {ok: false, error: 'bad_status'};
     if (k === 'rep_id' && v && !records_(repsSheet_()).some(r => r['Rep ID'] === v)) return {ok: false, error: 'bad_rep'};
     if (k === 'tier' && v && !/^[123]$/.test(v)) return {ok: false, error: 'bad_tier'};
+    if (k === 'waiting_on' && v) { v = WAITING_ON.filter(w => w.toLowerCase() === v.toLowerCase())[0]; if (!v) return {ok: false, error: 'bad_waiting_on'}; }
+    if (k === 'chase_to' && v && !chaseList_(v).length) return {ok: false, error: 'bad_email'};
     if (k === 'rate_pct' && v) { const n = num_(v); if (n == null || n <= 0 || n > 50) return {ok: false, error: 'bad_rate'}; v = n; }
     if ((k === 'fee_client' || k === 'fee_lender') && v) { const n = num_(v); if (n == null || n < 0) return {ok: false, error: 'bad_amount'}; v = n; }
     if (ADMIN_DATE_FIELDS[k] && v) { const d = new Date(v + (/^\d{4}-\d{2}-\d{2}$/.test(v) ? 'T12:00:00' : '')); if (isNaN(d)) return {ok: false, error: 'bad_date'}; v = d; }
@@ -1472,6 +1508,7 @@ function adminUpdateDeal_(who, p) {
   if (!changed.length) return {ok: true, unchanged: true};
   const beforePartner = repStatus_(row);
   if (upd['Status'] !== undefined || upd['Needs'] !== undefined || upd['Rep update'] !== undefined) upd['Status updated'] = new Date();
+  if (upd['Waiting on'] !== undefined) { upd['Waiting since'] = new Date(); upd['Last chase'] = ''; upd['Ops flag'] = ''; }
   if (upd['Rep ID'] && upd['Attribution status'] === undefined) upd['Attribution status'] = 'Verified (DOL assigned)';
   if (upd['Status'] === 'Withdrawn') statusRule_(sh);
   setCells_(sh, row._row, upd);
@@ -1721,4 +1758,168 @@ function scoreSources_() {
 function menuScoreSources() {
   const n = scoreSources_();
   SpreadsheetApp.getUi().alert(n + ' source(s) scored on the Sources tab. Add ?src=<tag> to any link you hand out (for example ?src=leo-meta) so its deals and signups land here.');
+}
+
+/* =====================================================================
+ * Deal ops: "Waiting on" and the hourly sweep.
+ * Rule from the DOL board: a deal never waits on DOL more than 4 business hours,
+ * and the Client, Lender or ISO is chased every 48 hours. The sweep only flags and
+ * DRAFTS: every chase sits in Gmail Drafts until a principal sends it. It never
+ * sends to an outside party and never deletes a row.
+ * ===================================================================== */
+const WAITING_ON = ['Client', 'Lender', 'DOL', 'ISO'];
+const CHASES_SHEET = 'Chases';
+const CHASE_COLUMNS = ['Time', 'Deal ID', 'Waiting on', 'To', 'Subject', 'Draft ID', 'Status'];
+const OPS_DONE = /^(Closed|Dead|Withdrawn)$/;
+function chasesSheet_() { return tab_(CHASES_SHEET, CHASE_COLUMNS); }
+function chaseList_(v) { return String(v || '').split(/[,;\s]+/).map(x => x.trim().toLowerCase()).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)); }
+/** Who the deal waits on. A New deal nobody has picked up waits on DOL. */
+function waitingOn_(r) {
+  const w = String(r['Waiting on'] || '').trim(), hit = WAITING_ON.filter(x => x.toLowerCase() === w.toLowerCase())[0];
+  if (hit) return hit;
+  return !w && String(r['Status'] || 'New') === 'New' && !String(r['Routed to'] || '').trim() ? 'DOL' : '';
+}
+function waitingSince_(r) {
+  for (const k of ['Waiting since', 'Status updated', 'Received']) { const d = new Date(r[k]); if (r[k] && !isNaN(d)) return d; }
+  return new Date();
+}
+/** New York wall-clock time as a plain UTC date, so day math ignores the server's zone. */
+function nyWall_(d) { return new Date(Utilities.formatDate(d, 'America/New_York', "yyyy-MM-dd'T'HH:mm:ss") + 'Z'); }
+/** Business hours between two times: Monday to Friday inside Settings business_hours, minus Settings holidays. Looks back 60 days at most. */
+function bizHours_(from, to, S) {
+  S = S || settings_();
+  const m = /^(\d{1,2})(?::(\d\d))?\s*-\s*(\d{1,2})(?::(\d\d))?$/.exec(String(S.business_hours || '9-18').trim()) || [0, 9, 0, 18, 0];
+  const open = +m[1] + (+m[2] || 0) / 60, close = +m[3] + (+m[4] || 0) / 60;
+  const off = {}; String(S.holidays || '').split(/[,;\s]+/).forEach(x => { if (/^\d{4}-\d\d-\d\d$/.test(x)) off[x] = 1; });
+  let a = nyWall_(new Date(from)).getTime(); const b = nyWall_(new Date(to)).getTime();
+  if (isNaN(a) || isNaN(b) || b <= a) return 0;
+  a = Math.max(a, b - 60 * 864e5);
+  let ms = 0;
+  for (let day = Math.floor(a / 864e5) * 864e5; day < b; day += 864e5) {
+    const dt = new Date(day), dow = dt.getUTCDay();
+    if (dow === 0 || dow === 6 || off[dt.toISOString().slice(0, 10)]) continue;
+    const s0 = Math.max(a, day + open * 36e5), e0 = Math.min(b, day + close * 36e5);
+    if (e0 > s0) ms += e0 - s0;
+  }
+  return ms / 36e5;
+}
+function ensureWaitingValidation_(sh) {
+  try {
+    const c = headers_(sh).indexOf('Waiting on') + 1;
+    if (!c || sh.getMaxRows() < 2) return;
+    sh.getRange(2, c, sh.getMaxRows() - 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(WAITING_ON, true).setAllowInvalid(false).build());
+  } catch (err) { console.error(err); }
+}
+/** Hourly opsSweep and the weekday 8am approvalDigest. Safe to call again: it never doubles a trigger. */
+function ensureOpsTriggers_(force) {
+  const have = {}; ScriptApp.getProjectTriggers().forEach(t => { have[t.getHandlerFunction()] = (have[t.getHandlerFunction()] || 0) + 1; });
+  if (force || have.opsSweep !== 1) {
+    ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'opsSweep').forEach(t => ScriptApp.deleteTrigger(t));
+    ScriptApp.newTrigger('opsSweep').timeBased().everyHours(1).create();
+  }
+  if (typeof approvalDigest === 'function' && (force || have.approvalDigest !== 1)) {
+    ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'approvalDigest').forEach(t => ScriptApp.deleteTrigger(t));
+    ScriptApp.newTrigger('approvalDigest').timeBased().everyDays(1).atHour(8).inTimezone('America/New_York').create();
+  }
+}
+function firstName_(s) { const f = String(s || '').trim().split(/\s+/)[0]; return /^[a-z][a-z'-]*$/i.test(f) ? f : ''; }
+/** The chase email for one deal. Follows the DOL email rules: no sign-off (Gmail adds it), no dashes, "our lending partners", Meet only if easier. */
+function chaseEmail_(r, waiting) {
+  const id = r['Deal ID'], what = [r['Product'], r['Address'] || r['City']].filter(Boolean).join(' at ');
+  const explicit = chaseList_(r['Chase to']);
+  if (waiting === 'Lender') {
+    if (!explicit.length) return null;
+    return {to: explicit.join(','), subject: 'Checking in: ' + (r['Borrower'] || r['Address'] || id),
+      body: 'Hi,\n\nChecking in on ' + [r['Borrower'], what, short$_(r['Loan amount'])].filter(Boolean).join(', ') + '.\n\n' +
+        'Where does it stand on your side, and is there anything you need from us to move it forward?\n'};
+  }
+  const to = explicit.length ? explicit : chaseList_(r['ISO email']);
+  if (!to.length) return null;
+  const viaIso = !explicit.length && waiting === 'Client';
+  const name = explicit.length ? '' : firstName_(r['ISO']);
+  const items = needsList_(r['Needs']);
+  const ask = items.length ? ':\n- ' + items.join('\n- ') : String(r['Next step'] || '').trim() ? ': ' + String(r['Next step']).trim() : ' an update on where things stand.';
+  return {to: to.join(','), subject: id + ': following up',
+    body: 'Hi' + (name ? ' ' + name : '') + ',\n\nFollowing up on ' + (what || 'your deal') + ' (' + id + '). To keep it moving with our lending partners, ' +
+      (viaIso ? 'we are still waiting on the borrower for' : 'we still need') + ask + '\n\n' +
+      'Reply here with what you have' + (r['Rep ID'] ? ', or upload it in your partner portal' : '') + '. ' +
+      'If a quick Google Meet is easier we can set one up, but having some of the information first helps us move faster.\n'};
+}
+/** The sweep. Hourly trigger and the menu. Returns what it did, for the menu and tests. */
+function opsSweep() {
+  resetRequest_();
+  return withLock_(() => opsSweep_());
+}
+function opsSweep_() {
+  const S = settings_(), now = new Date(), sh = sheet_();
+  if (due_('ops_schema_' + BACKEND_VERSION)) { ensureHeaders_(sh); ensureWaitingValidation_(sh); }
+  const h = headers_(sh), col = name => h.indexOf(name) + 1;
+  const rows = records_(sh);
+  // Chase drafts still sitting in Gmail Drafts. A draft that is gone was sent or deleted by a principal.
+  const cs = chasesSheet_(), chases = records_(cs);
+  let live = null;
+  try { live = {}; GmailApp.getDrafts().forEach(d => { live[d.getId()] = 1; }); } catch (err) { console.error(err); live = null; }
+  const pending = {};
+  chases.forEach(c => {
+    if (c['Status'] !== 'Drafted') return;
+    if (live && !live[c['Draft ID']]) { cs.getRange(c._row, CHASE_COLUMNS.indexOf('Status') + 1).setValue('Sent or deleted'); return; }
+    pending[c['Deal ID']] = c;
+  });
+  const out = {overdue: [], newlyOverdue: [], drafted: [], noOwner: [], needEmail: []};
+  const sla = S.dol_sla_hours || 4, chaseMs = (S.chase_hours || 48) * 36e5;
+  rows.forEach(r => {
+    if (!r['Deal ID']) return;
+    const prev = String(r['Ops flag'] || '');
+    let flag = '';
+    if (!yes_(r['Test']) && !OPS_DONE.test(String(r['Status'] || '')) && !String(r['Routed to'] || '').trim()) {
+      const w = waitingOn_(r), since = waitingSince_(r);
+      if (!w) { flag = 'Set Waiting on'; out.noOwner.push(r); }
+      else if (w === 'DOL') {
+        const bh = bizHours_(since, now, S);
+        if (bh > sla) {
+          flag = 'DOL overdue: ' + (Math.round(bh * 10) / 10) + ' business hours';
+          out.overdue.push({r: r, hours: bh});
+          if (prev.indexOf('DOL overdue') !== 0) out.newlyOverdue.push({r: r, hours: bh});
+        }
+      } else {
+        const last = r['Last chase'] && !isNaN(new Date(r['Last chase'])) ? new Date(r['Last chase']) : null;
+        const clockFrom = last && last > since ? last : since;
+        const p = pending[r['Deal ID']];
+        if (p) flag = 'Chase waiting for approval in Gmail Drafts';
+        else if (now - clockFrom >= chaseMs) {
+          const m = chaseEmail_(r, w);
+          if (!m) { flag = 'Chase due: add a Chase to email'; out.needEmail.push(r); }
+          else if (!yes_(S.chase_drafts)) flag = 'Chase due (' + w + ')';
+          else {
+            try {
+              const id = draft_(m);
+              cs.appendRow(safeRow_([now, r['Deal ID'], w, m.to, m.subject, id, 'Drafted']));
+              sh.getRange(r._row, col('Last chase')).setValue(now);
+              flag = 'Chase waiting for approval in Gmail Drafts';
+              out.drafted.push({r: r, to: m.to, subject: m.subject, waiting: w});
+            } catch (err) { console.error(err); flag = 'Chase due: draft failed'; }
+          }
+        }
+      }
+    }
+    if (flag !== prev && col('Ops flag')) sh.getRange(r._row, col('Ops flag')).setValue(flag);
+  });
+  if (out.newlyOverdue.length && yes_(S.ops_alerts)) {
+    try {
+      mail_({to: principals_(), subject: 'Waiting on DOL: ' + out.newlyOverdue.length + ' deal' + (out.newlyOverdue.length > 1 ? 's' : '') + ' over ' + sla + ' business hours',
+        body: out.newlyOverdue.map(o => '- ' + o.r['Deal ID'] + ' ' + [o.r['Product'], o.r['City'], short$_(o.r['Loan amount'])].filter(Boolean).join(', ') +
+          ': ' + (Math.round(o.hours * 10) / 10) + ' business hours.' + (o.r['Next step'] ? ' Next step: ' + o.r['Next step'] : '')).join('\n') +
+          '\n\nSet Waiting on to Client, Lender or ISO once the ball is in their court.\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
+    } catch (err) { console.error(err); }
+  }
+  if (out.drafted.length || out.newlyOverdue.length) bustOverview_();
+  try { if (onceFor_('src_score_daily', 72000)) scoreSources_(); } catch (err) { console.error(err); }
+  return out;
+}
+/** The two principals: Settings admin_emails (plus Script property ADMIN_EXTRA). Never partners. */
+function principals_() { const a = adminEmails_(); return (a.length ? a : ['contact@dolcapsolutions.com']).join(','); }
+function menuOpsSweep() {
+  const o = opsSweep();
+  SpreadsheetApp.getUi().alert('Sweep done.\n\nOver the DOL limit: ' + o.overdue.length + '\nChase drafts made (in Gmail Drafts, not sent): ' + o.drafted.length +
+    '\nNo Waiting on set: ' + o.noOwner.length + '\nLender chases missing a Chase to email: ' + o.needEmail.length);
 }
