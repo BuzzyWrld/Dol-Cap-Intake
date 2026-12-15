@@ -33,6 +33,16 @@ Rules for agents:
 - Owner-occupied homes go to our residential partner and earn no referral fee.
 - Real estate and real estate related loans only.
 
+## Loan program pages (investor and business purpose only)
+- [All programs](https://intake.dolcapsolutions.com/loans)
+- [Fix and flip loans](https://intake.dolcapsolutions.com/fix-and-flip-loans): up to 90% of purchase, up to 100% of rehab
+- [Bridge loans](https://intake.dolcapsolutions.com/bridge-loans): up to 80% of value or cost
+- [DSCR loans](https://intake.dolcapsolutions.com/dscr-loans): qualify on rent, up to 80% of value
+- [Construction loans](https://intake.dolcapsolutions.com/construction-loans): up to 90% of cost
+- [Foreign national loans](https://intake.dolcapsolutions.com/foreign-national-loans): no US credit needed, up to 75% of value
+- States: [Georgia](https://intake.dolcapsolutions.com/georgia-investor-loans), [Texas](https://intake.dolcapsolutions.com/texas-investor-loans), [Tennessee](https://intake.dolcapsolutions.com/tennessee-investor-loans), [Alabama](https://intake.dolcapsolutions.com/alabama-investor-loans)
+All leverage is "up to" and set by the lending partner. DOL does not quote rates. Add `src=<tag>` to any form link to tag the source.
+
 ## Files
 - [index.html](index.html): the form
 - [deal-schema.json](deal-schema.json): field definitions (JSON Schema)
