@@ -84,7 +84,7 @@ const STATUSES = ['New', 'Reviewing', 'On hold', 'Need docs', 'Need info', 'Out 
 const MONEY = ['loan_amount', 'value', 'rehab_budget', 'arv', 'existing_debt', 'borrower_equity', 'monthly_rent', 'noi', 'annual_revenue', 'fee_client', 'fee_lender'];
 const PCT = ['ltv', 'ltc', 'arv_ltv'];
 const LABELS = {
-  loan_type: {bridge: 'Bridge', dscr: 'DSCR / Rental', construction: 'Construction', fix_flip: 'Fix & Flip', commercial: 'Commercial RE', business_capital: 'Business Capital', mca: 'MCA', multifamily: 'Multifamily', const_to_perm: 'Const-to-Perm', other: 'Other'},
+  loan_type: {bridge: 'Bridge', dscr: 'DSCR / Rental', construction: 'Construction', fix_flip: 'Fix & Flip', commercial: 'Commercial RE', business_capital: 'Business Capital', mca: 'MCA', multifamily: 'Multifamily', const_to_perm: 'Const-to-Perm', other: 'Other', residential: 'Home loan'},
   purpose: {purchase: 'Purchase', refinance: 'Refinance', cash_out_refi: 'Cash-out refi', construction_draw: 'New build', working_capital: 'Working capital', equipment: 'Equipment', abl: 'Asset-based line', acquisition: 'Acquisition', refinance_debt: 'Refi debt'},
   property_type: {sfr: 'SFR', '2_4_unit': '2-4 Unit', multifamily_5plus: '5+ Units', mixed_use: 'Mixed-Use', retail: 'Retail', office: 'Office', industrial: 'Industrial', land: 'Land'},
   close_timeline: {asap: 'ASAP', '30_days': '30 days', '60_days': '60 days', '90_plus_days': '90+ days'},
@@ -245,7 +245,7 @@ function publicRep_(r) {
 /** Intake form and portal post here (text/plain JSON). A post with no action is a deal submission. */
 // Reads run side by side. Only actions that write take the script lock, so one partner's page load never waits behind another's.
 const READ_ACTIONS = {ping: 1, boot: 1, me: 1, pipeline: 1, referrals: 1, wallet: 1, claimables: 1, messages: 1, login_start: 1, admin_start: 1, admin_overview: 1, admin_payouts: 1};
-const BACKEND_VERSION = 'perf-3';
+const BACKEND_VERSION = 'perf-4';
 function doPost(e) {
   resetRequest_();
   let p = {};
@@ -354,6 +354,12 @@ function warmUp() {
 function submit_(p) {
   const d = p.deal;
   if (!d || !d.loan_type || !d.loan_amount) return {ok: false, error: 'missing required fields'};
+  // Home loan pre-qual (home-loan.html): a borrower for a home they will live in. Always routed to CCM, never paid, no partner receipt.
+  const homeLoan = p.form === 'home_loan';
+  if (homeLoan) {
+    d.loan_type = 'residential'; d.occupancy = 'owner_occupied';
+    d.notes = 'Home loan pre-qual. Borrower: ' + [d.iso_name, d.iso_email, d.iso_phone].filter(Boolean).join(' / ') + '. Consented to contact by CrossCountry Mortgage.';
+  }
   // Never trust rep fields sent by the browser: they come only from the Reps tab below.
   ['rep_id', 'parent_rep_id', 'referred_by', 'submitted_via', 'rep_update', 'status_updated', 'lender', 'next_step', 'routed'].forEach(k => { delete d[k]; });
   Object.keys(d).forEach(k => { if (typeof d[k] === 'string') d[k] = d[k].slice(0, 2000); });
@@ -364,7 +370,7 @@ function submit_(p) {
     do { d.deal_id = 'DOL-' + Utilities.formatDate(new Date(), 'America/New_York', 'yyMMdd') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X'); } while (taken[d.deal_id]);
   }
   d.received = new Date().toISOString(); // server time only: attribution depends on it
-  d.status = 'New'; d.source = 'Intake form'; d.submitted_via = 'Public form';
+  d.status = 'New'; d.source = homeLoan ? 'Home loan pre-qual' : 'Intake form'; d.submitted_via = 'Public form';
   d.status_updated = new Date().toISOString();
   if (p.key) {
     const rep = repByKey_(p.key);
@@ -401,7 +407,7 @@ function submit_(p) {
     mail_({to: notifyTo_(), replyTo: d.iso_email, subject: dealSubject_(d),
       body: (p.deal_sheet || JSON.stringify(d, null, 2)) + who + '\n\nCRM row ' + row + ': ' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
   } catch (mailErr) { console.error(mailErr); }
-  if (!d.rep_id && yes_(settings_().email_iso_receipt) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.iso_email)) && onceFor_('rc_' + hash_(String(d.iso_email).toLowerCase()), 21600) && budget_('receipt', 25)) {
+  if (!homeLoan && !d.rep_id && yes_(settings_().email_iso_receipt) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.iso_email)) && onceFor_('rc_' + hash_(String(d.iso_email).toLowerCase()), 21600) && budget_('receipt', 25)) {
     const q = ['signup=1', 'email=' + encodeURIComponent(d.iso_email), 'name=' + encodeURIComponent(d.iso_name || ''), 'company=' + encodeURIComponent(d.iso_company || '')].join('&');
     try {
       mail_({to: d.iso_email, replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions', subject: 'Deal received: ' + d.deal_id,
@@ -449,7 +455,7 @@ function referrals_(rep) {
   const oneOff = deals.filter(d => d['Referred by'] === id && !d['Rep ID']).length;
   const t = publicTerms_();
   return {ok: true, override_pct: t.override_pct, ref_code: rep['Ref code'], join_url: PORTAL_URL + '#join=' + rep['Ref code'],
-    deal_url: FORM_URL + '?ref=' + rep['Ref code'], subs: subs, referral_link_deals: oneOff};
+    deal_url: FORM_URL + '?ref=' + rep['Ref code'], home_url: FORM_URL + 'home-loan?ref=' + rep['Ref code'], subs: subs, referral_link_deals: oneOff};
 }
 
 /** Someone opened a rep's join link and signed up. Goes in as Pending until you approve. */
