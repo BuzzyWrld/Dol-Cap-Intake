@@ -251,7 +251,7 @@ function publicRep_(r) {
 /** Intake form and portal post here (text/plain JSON). A post with no action is a deal submission. */
 // Reads run side by side. Only actions that write take the script lock, so one partner's page load never waits behind another's.
 const READ_ACTIONS = {ping: 1, boot: 1, me: 1, pipeline: 1, referrals: 1, wallet: 1, claimables: 1, messages: 1, login_start: 1, admin_start: 1, admin_overview: 1, admin_payouts: 1};
-const BACKEND_VERSION = 'perf-5';
+const BACKEND_VERSION = 'perf-6';
 function doPost(e) {
   resetRequest_();
   let p = {};
@@ -797,13 +797,22 @@ function menuReissueSelected() {
 
 /* ---------- status changes show up in the rep's pipeline ---------- */
 
+/** Deal ID column: warning-only protection, so a stray keystroke asks "are you sure?" before it changes an ID. Nobody is locked out. */
+function protectDealIds_(sh) {
+  try {
+    const col = headers_(sh).indexOf('Deal ID') + 1; if (!col) return;
+    const desc = 'DOL: Deal IDs link Timeline, Payouts, Messages and Uploads. Do not edit.';
+    if (sh.getProtections(SpreadsheetApp.ProtectionType.RANGE).some(p => p.getDescription() === desc)) return;
+    sh.getRange(2, col, Math.max(sh.getMaxRows() - 1, 1), 1).protect().setDescription(desc).setWarningOnly(true);
+  } catch (err) { console.error(err); }
+}
 function installStatusTrigger() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'onDealEdit').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('onDealEdit').forSpreadsheet(ss).onEdit().create();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'warmUp').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('warmUp').timeBased().everyMinutes(10).create();
-  ensureHeaders_(sheet_()); ensureStatusValidation_(sheet_(), true); repsSheet_(); settings_(); timelineSheet_(); uploadsSheet_(); payoutsSheet_(); claimsSheet_();
+  ensureHeaders_(sheet_()); ensureStatusValidation_(sheet_(), true); protectDealIds_(sheet_()); repsSheet_(); settings_(); timelineSheet_(); uploadsSheet_(); payoutsSheet_(); claimsSheet_();
   SpreadsheetApp.getUi().alert('Done. When you change a deal\'s Status, Rep update or Needs, the partner\'s portal updates and (if notify_partners is Yes in Settings) they get an email. Fee columns recalculate payouts.');
 }
 /** Stamps "Status updated", logs the partner-facing timeline, emails the partner, and recalculates payouts when fee columns change. */
@@ -1377,6 +1386,7 @@ const OVERVIEW_CACHE = 'adm_overview', OVERVIEW_TTL = 120, DEBUG_TIMING = false;
 function bustOverview_() { try { CacheService.getScriptCache().removeAll([OVERVIEW_CACHE, PAYOUTS_FRESH, SETTINGS_CACHE]); } catch (_) {} }
 function adminOverview_(who) {
   const t0 = Date.now(), lap = {};
+  if (due_('deals_schema_' + BACKEND_VERSION)) withLock_(() => { const s0 = sheet_(); ensureHeaders_(s0); ensureStatusValidation_(s0); protectDealIds_(s0); bustOverview_(); });
   try { const hit = cacheGetBig_(OVERVIEW_CACHE); if (hit) { const o = JSON.parse(hit); o.me = who; o.cached = true; return o; } } catch (_) {}
   const sh = sheet_();
   if (due_('deals_schema')) withLock_(() => { ensureHeaders_(sh); ensureStatusValidation_(sh); });
