@@ -20,7 +20,11 @@ function mail_(m) {
   try { from = String(settings_().send_from || '').trim().toLowerCase(); } catch (_) {}
   if (from) {
     try {
-      if (aliases_ === null) aliases_ = GmailApp.getAliases().map(a => String(a).toLowerCase());
+      if (aliases_ === null) {
+        const c = CacheService.getScriptCache(), hit = c.get('gm_aliases');
+        aliases_ = hit !== null ? JSON.parse(hit) : GmailApp.getAliases().map(a => String(a).toLowerCase());
+        if (hit === null) c.put('gm_aliases', JSON.stringify(aliases_), 21600);
+      }
       if (aliases_.indexOf(from) >= 0) {
         GmailApp.sendEmail(m.to, m.subject, m.body, {from: from, name: m.name || 'DOL Capital Solutions', replyTo: m.replyTo || from});
         return;
@@ -69,7 +73,9 @@ const COLUMNS = [
   // Set when the partner withdraws a deal in the portal. The row is never deleted (audit trail and the 24-month lock).
   ['Withdraw reason', 'withdraw_reason', 200],
   // Residential (owner-occupied) deals go to our residential lending partner. "CCM: David Schley" = borrower sent to his CrossCountry application link.
-  ['Routed to', 'routed', 140]
+  ['Routed to', 'routed', 140],
+  // Test rows (email with +doltest, or name starting DOL Test): no alerts, no CCM handoff, left out of admin totals.
+  ['Test', 'test', 55]
 ];
 const REP_COLUMNS = ['Rep ID', 'Name', 'Company', 'Email', 'Phone', 'Ref code', 'Parent rep ID', 'Status', 'Key hash', 'Key issued', 'Created', 'Notes',
   'Agreement accepted', 'Agreement version', 'W-9 verified', 'ID verified', 'Bank verified', 'Docs folder',
@@ -245,7 +251,7 @@ function publicRep_(r) {
 /** Intake form and portal post here (text/plain JSON). A post with no action is a deal submission. */
 // Reads run side by side. Only actions that write take the script lock, so one partner's page load never waits behind another's.
 const READ_ACTIONS = {ping: 1, boot: 1, me: 1, pipeline: 1, referrals: 1, wallet: 1, claimables: 1, messages: 1, login_start: 1, admin_start: 1, admin_overview: 1, admin_payouts: 1};
-const BACKEND_VERSION = 'perf-4';
+const BACKEND_VERSION = 'perf-5';
 function doPost(e) {
   resetRequest_();
   let p = {};
@@ -366,6 +372,13 @@ function submit_(p) {
   const existing = records_(sheet_());
   const taken = {}; existing.forEach(r => { taken[String(r['Deal ID'])] = 1; });
   // Keep the form's ID only if it is well formed and unused; otherwise the server issues one.
+  // A home-loan page resend (network dropped after the save) returns the saved row instead of a second one.
+  if (homeLoan && taken[d.deal_id]) {
+    const prev = existing.filter(r => String(r['Deal ID']) === String(d.deal_id))[0];
+    if (prev && String(prev['ISO email']).toLowerCase() === String(d.iso_email || '').toLowerCase()) {
+      const again = {ok: true, deal_id: d.deal_id, repeat: true}; if (String(prev['Routed to'] || '').trim() || yes_(prev['Test'])) again.apply_url = ccmUrl_(); return again;
+    }
+  }
   if (!/^DOL-\d{6}-[A-Z0-9]{4}$/.test(String(d.deal_id || '')) || taken[d.deal_id]) {
     do { d.deal_id = 'DOL-' + Utilities.formatDate(new Date(), 'America/New_York', 'yyMMdd') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X'); } while (taken[d.deal_id]);
   }
@@ -390,24 +403,26 @@ function submit_(p) {
   const hdrs = ensureHeaders_(sh);
   d.attribution = attribution_(d, existing);
   d.dup_of = dupOf_(d, existing);
+  const test = isTest_(d);
+  if (test) { d.test = 'Yes'; d.status = 'Withdrawn'; d.withdraw_reason = 'Test submission'; }
   const ccm = d.occupancy === 'owner_occupied';
-  if (ccm) {
+  if (ccm && !test) {
     d.hold_reason = 'Owner-occupied: route to residential partner. No referral fee.';
     d.routed = CCM_ROUTE; d.lender = 'David Schley (CCM)';
     d.next_step = 'Borrower applies at the CCM link (URLA). Confirm with David that it came in.';
   }
   sh.appendRow(toRow_(d, hdrs));
-  bustOverview_();
+  try { CacheService.getScriptCache().removeAll([OVERVIEW_CACHE, PAYOUTS_FRESH]); } catch (_) {} // settings did not change: keep them cached
   const row = sh.getLastRow();
   logEvent_(d.deal_id, 'Received', d.submitted_via === 'Portal' ? 'Submitted in the portal' : 'Submitted on the deal form');
   let who = '\nAttribution: ' + d.attribution;
   if (d.rep_id) who += '\nPortal rep: ' + d.rep_id + (d.parent_rep_id ? ' (brought on by ' + d.parent_rep_id + ')' : '');
   else if (d.referred_by) who += '\nReferred by: ' + d.referred_by;
-  try {
+  if (!test) try {
     mail_({to: notifyTo_(), replyTo: d.iso_email, subject: dealSubject_(d),
       body: (p.deal_sheet || JSON.stringify(d, null, 2)) + who + '\n\nCRM row ' + row + ': ' + SpreadsheetApp.getActiveSpreadsheet().getUrl()});
   } catch (mailErr) { console.error(mailErr); }
-  if (!homeLoan && !d.rep_id && yes_(settings_().email_iso_receipt) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.iso_email)) && onceFor_('rc_' + hash_(String(d.iso_email).toLowerCase()), 21600) && budget_('receipt', 25)) {
+  if (!homeLoan && !test && !d.rep_id && yes_(settings_().email_iso_receipt) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.iso_email)) && onceFor_('rc_' + hash_(String(d.iso_email).toLowerCase()), 21600) && budget_('receipt', 25)) {
     const q = ['signup=1', 'email=' + encodeURIComponent(d.iso_email), 'name=' + encodeURIComponent(d.iso_name || ''), 'company=' + encodeURIComponent(d.iso_company || '')].join('&');
     try {
       mail_({to: d.iso_email, replyTo: 'contact@dolcapsolutions.com', name: 'DOL Capital Solutions', subject: 'Deal received: ' + d.deal_id,
@@ -419,6 +434,11 @@ function submit_(p) {
   return out;
 }
 const CCM_ROUTE = 'CCM: David Schley';
+/** Test submissions: an email with +doltest, or a name starting "DOL Test". */
+function isTest_(d) {
+  const emails = [d.iso_email, d.borrower_email].map(x => String(x || '').toLowerCase());
+  return emails.some(e => /\+doltest@/.test(e)) || /^dol test\b/i.test(String(d.iso_name || '').trim()) || /^dol test\b/i.test(String(d.borrower_name || '').trim());
+}
 function ccmUrl_() { const u = String(settings_().ccm_apply_url || '').trim(); return /^https:\/\//.test(u) ? u : ''; }
 
 function iso_(v) { return v instanceof Date ? v.toISOString() : (v ? String(v) : ''); }
@@ -1382,7 +1402,7 @@ function adminOverview_(who) {
       fee_client: num_(r['Fee collected (client)']), fee_lender: num_(r['Fee from lender']),
       fee_date: iso_(r['Fee collected date']), refund_date: iso_(r['Client refund date']),
       notes: String(r['Notes'] || '').slice(0, 1500), docs_link: r['Docs link'] || '', docs_folder: r['Docs folder'] || '',
-      uploads: ups[r['Deal ID']] || [], pay_gate: gate_(r), routed: String(r['Routed to'] || '')};
+      uploads: ups[r['Deal ID']] || [], pay_gate: gate_(r), routed: String(r['Routed to'] || ''), test: yes_(r['Test'])};
   }).sort((x, y) => String(y.received).localeCompare(String(x.received)));
   const repOut = reps.map(r => ({rep_id: r['Rep ID'], name: r['Name'] || '', company: r['Company'] || '', email: r['Email'] || '', phone: r['Phone'] || '',
     status: r['Status'] || '', parent: r['Parent rep ID'] || '', parent_name: names[r['Parent rep ID']] || '', created: iso_(r['Created']),
@@ -1399,14 +1419,15 @@ function adminOverview_(who) {
   const msgs = records_(messagesSheet_()).filter(m => m['Msg ID']).slice(-1500).map(m => ({id: m['Msg ID'], t: iso_(m['Time']), rep_id: m['Rep ID'] || '',
     partner: m['Partner'] || names[m['Rep ID']] || '', deal_id: m['Deal ID'] || '', from: m['From'] === 'DOL' ? 'DOL' : 'Partner',
     author: m['From'] === 'DOL' ? String(m['Author'] || '') : '', text: String(m['Text'] || ''), read: m['From'] === 'DOL' || yes_(m['Read by DOL'])}));
-  const open = deals.filter(d => !/^(Closed|Dead|Withdrawn)$/.test(d.status));
+  const real = deals.filter(d => !d.test); // totals leave test rows out; the rows still list with a Test tag
+  const open = real.filter(d => !/^(Closed|Dead|Withdrawn)$/.test(d.status));
   const sum = list => list.reduce((s, d) => s + (d.amount || 0), 0);
   const out = {ok: true, me: who, ccm_url: ccmUrl_(), statuses: STATUSES, partner_statuses: REP_STATUS, deals: deals, reps: repOut, claims: claims, payouts: payouts, messages: msgs,
     flat_pct: S.flat_pct, totals: {open: open.length, open_volume: sum(open), stale: open.filter(d => d.stale).length, needs: open.filter(d => d.needs.trim()).length,
-      holds: open.filter(d => d.hold_reason).length, dups: deals.filter(d => d.dup_of && !/^(Dead|Withdrawn)$/.test(d.status)).length,
+      holds: open.filter(d => d.hold_reason).length, dups: real.filter(d => d.dup_of && !/^(Dead|Withdrawn)$/.test(d.status)).length,
       claims: claims.filter(c => c.status === 'Pending').length, payable: payouts.filter(x => x.status === 'Payable').reduce((s, x) => s + x.amount, 0),
       pending_reps: repOut.filter(r => r.status === 'Pending').length, unread: msgs.filter(m => !m.read).length,
-      withdrawn: deals.filter(d => d.status === 'Withdrawn').length}};
+      withdrawn: real.filter(d => d.status === 'Withdrawn').length, tests: deals.length - real.length}};
   lap.total = Date.now() - t0;
   if (DEBUG_TIMING) { console.log('adminOverview_ ms ' + JSON.stringify(lap)); out._timing = lap; }
   cachePutBig_(OVERVIEW_CACHE, JSON.stringify(out), OVERVIEW_TTL);
