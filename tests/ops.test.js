@@ -137,4 +137,31 @@ t('sweep trigger installs itself once', () => {
   assert.strictEqual(g.triggers.filter(x => x.fn === 'opsSweep').length, 1);
 });
 
+/* ---------- approval digest ---------- */
+t('digest groups the queue by approval tier and goes to principals only', () => {
+  const {g, d, h} = sweepSetup();
+  g.ss.insertSheet('Claims'); g.ss.tab('Claims').push(['Time', 'Claim ID', 'Rep ID', 'Partner', 'Type', 'Deal ID', 'Detail', 'Evidence', 'Status', 'DOL note', 'Applied'],
+    [new Date(), 'C1', 'R001', 'Leo King', 'Deal', 'DOL-X', 'my deal', '', 'Pending', '', '']);
+  g.ss.insertSheet('Payouts'); g.ss.tab('Payouts').push(['Payout ID', 'Rep ID', 'Partner', 'Deal ID', 'Amount', 'Status', 'Admin note'], ['P1', 'R001', 'Leo King', 'DOL-Y', 1500, 'Payable', 'Payout requested Dec 14']);
+  g.setNow(ET('2026-12-16T11:00:00')); g.fresh(); // trigger is set for 8am; a late run still works
+  const r = g.ctx.approvalDigest();
+  assert.ok(r && r.sent); const m = g.mail[g.mail.length - 1];
+  assert.ok(!/@example\.com|lender\.example/.test(m.to), 'principals only');
+  assert.ok(/^DOL approval queue, Wed Dec 16: \d+ items$/.test(m.subject), m.subject);
+  const order = ['OVER THE DOL LIMIT', 'ROUTINE', 'JUDGMENT, one by one: attribution claims', 'JUDGMENT, one by one: open deals with no Waiting on', 'COMMITMENT'];
+  order.forEach((x, i) => { assert.ok(m.body.indexOf(x) >= 0, x); if (i) assert.ok(m.body.indexOf(x) > m.body.indexOf(order[i - 1]), x + ' order'); });
+  assert.ok(/Leo King \$1,500 on DOL-Y \(requested\)/.test(m.body));
+  assert.ok(/to leo@example\.com \(waiting on Client\)/.test(m.body));
+  assert.ok(!/[–—]/.test(m.body + m.subject), 'no em or en dashes');
+  g.fresh(); assert.strictEqual(g.ctx.approvalDigest(), null, 'one a day');
+});
+t('digest skips weekends, holidays and empty mornings', () => {
+  const g = load({quiet: true, now: ET('2026-12-19T08:00:00').toISOString()}); // Saturday
+  assert.strictEqual(g.ctx.approvalDigest(), null);
+  g.setNow(ET('2026-12-25T08:00:00')); g.fresh(); assert.strictEqual(g.ctx.approvalDigest(), null); // Christmas
+  g.setNow(ET('2026-12-21T08:00:00')); g.fresh(); const r = g.ctx.approvalDigest();
+  assert.ok(r && !r.sent); assert.strictEqual(g.mail.length, 0);
+  g.ctx.ensureOpsTriggers_(); assert.strictEqual(g.triggers.filter(x => x.fn === 'approvalDigest').length, 1);
+});
+
 console.log(n + ' passed');
