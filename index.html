@@ -1093,7 +1093,7 @@ JSON with the field names works too.'></textarea>
   });
 
   // URL prefill
-  const qp = Object.fromEntries(new URLSearchParams(location.search)); delete qp.mode; delete qp.embed; delete qp.ref; delete qp.src; delete qp.type; Object.keys(qp).forEach(k => { if (/^utm_/.test(k)) delete qp[k]; });
+  const qp = Object.fromEntries(new URLSearchParams(location.search)); delete qp.mode; delete qp.embed; delete qp.ref;
   if (qp.docs_ready) qp.docs_ready = qp.docs_ready.split(',');
   if (Object.keys(qp).length) fill(qp);
 
