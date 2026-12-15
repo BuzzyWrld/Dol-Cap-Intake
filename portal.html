@@ -354,7 +354,7 @@ details.terms summary{justify-content:center}
       <p id="gLockedMsg">Sign in with the email DOL has on file.</p>
       <form id="codeForm" novalidate>
         <input name="email" type="email" autocomplete="email" placeholder="you@company.com" aria-label="Email" required>
-        <input name="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="6-digit code" hidden>
+        <input name="code" class="code" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" aria-label="6-digit code" hidden>
         <div class="err" id="codeErr" hidden></div>
         <button class="btn gold" type="submit" id="codeBtn">Email Me A Code</button>
         <button class="btn line" type="button" id="gRetry" hidden>Try Again</button>
@@ -369,7 +369,7 @@ details.terms summary{justify-content:center}
         <input name="company" autocomplete="organization" placeholder="Company" aria-label="Company">
         <input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email" required>
         <input name="phone" type="tel" autocomplete="tel" placeholder="Phone" aria-label="Phone">
-        <input name="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="6-digit code" hidden>
+        <input name="code" class="code" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" aria-label="6-digit code" hidden>
         <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
         <div class="err" id="joinErr" hidden></div>
         <button class="btn gold" type="submit" id="joinBtn">Create Account</button>
@@ -566,7 +566,7 @@ details.terms summary{justify-content:center}
         if (!j.ok) throw new Error(j.error);
         ['name', 'company', 'phone'].forEach(k => { f[k].hidden = true; }); f.email.readOnly = true;
         f.code.hidden = false; f.code.focus(); btn.textContent = 'Open Portal';
-        err.textContent = 'Enter the 6-digit code we emailed you.'; err.className = 'err info'; err.hidden = false;
+        err.textContent = 'Tap the link in the email, or enter its 6-digit code.'; err.className = 'err info'; err.hidden = false;
       } else {
         const j = await api({action: 'login_verify', email: data.email, code: f.code.value});
         if (j.ok) { store.set('dol_rep_key', j.key); location.replace(location.pathname); return; }
@@ -577,6 +577,22 @@ details.terms summary{justify-content:center}
     } catch (_) { err.textContent = "Couldn't reach DOL. Try again."; err.hidden = false; }
     btn.disabled = false;
   });
+  // One-tap link from the code email: sign in on this device, no typing.
+  if (hash.get('m')) {
+    showGate('gLoading'); history.replaceState(null, '', location.pathname);
+    api({action: 'login_verify', magic: hash.get('m')}).then(j => {
+      if (j.ok) { store.set('dol_rep_key', j.key); store.del('dol_boot'); location.replace(location.pathname); return; }
+      $('#gLockedMsg').textContent = 'That sign-in link expired or was already used. Enter your email for a new one.'; showGate('gLocked');
+    }).catch(() => { $('#gLockedMsg').textContent = "Couldn't reach DOL. Try the link again."; showGate('gLocked'); });
+    return;
+  }
+  // Code boxes: paste the whole email or text if you like, only the 6 digits are kept, and it signs in by itself.
+  $$('input.code').forEach(inp => inp.addEventListener('input', () => {
+    const d = inp.value.replace(/\D/g, '').slice(0, 6);
+    if (inp.value !== d) inp.value = d;
+    const f = inp.form;
+    if (d.length === 6 && f && f.dataset.busy !== '1') { f.dataset.busy = '1'; setTimeout(() => { f.dataset.busy = ''; }, 1500); f.requestSubmit(); }
+  }));
   if (!key && (joinCode || wantsSignup)) { showJoin(); return; }
 
   $('#codeForm').addEventListener('submit', async e => {
@@ -590,7 +606,7 @@ details.terms summary{justify-content:center}
         // The answer is the same whether or not the email is on file, so show the code box right away and send in the background.
         api({action: 'login_start', email}).catch(() => { err.textContent = "Couldn't reach DOL. Tap Sign In again in a moment."; err.className = 'err'; err.hidden = false; });
         f.code.hidden = false; btn.textContent = 'Sign In'; f.code.focus();
-        err.textContent = 'Check your email for a 6-digit code.'; err.className = 'err info'; err.hidden = false;
+        err.textContent = 'Tap the link in the email, or enter its 6-digit code.'; err.className = 'err info'; err.hidden = false;
       } else {
         const j = await api({action: 'login_verify', email, code: f.code.value});
         if (j.ok) { store.set('dol_rep_key', j.key); location.replace(location.pathname); return; }

@@ -239,7 +239,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   <p class="lead" id="g-lead">DOL team only.</p>
   <form id="g-form" autocomplete="on">
     <input id="g-email" type="email" inputmode="email" autocomplete="email" placeholder="Your work email" required>
-    <input id="g-code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" hidden>
+    <input id="g-code" class="code" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" hidden>
     <button class="btn gold" id="g-btn" type="submit">Send Code</button>
   </form>
   <div class="msg" id="g-msg" role="status"></div>
@@ -329,10 +329,10 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
     btn.disabled = true; $('#g-msg').textContent = '';
     try {
       if (gStage === 'email') {
-        const r = await api({action: 'admin_start', email});
-        if (!r.ok) { $('#g-msg').textContent = 'Enter a valid email.'; return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('#g-msg').textContent = 'Enter a valid email.'; return; }
+        api({action: 'admin_start', email}).catch(() => { $('#g-msg').textContent = 'Could not reach the server. Start over.'; }); // same answer either way, so no wait
         gStage = 'code'; $('#g-email').hidden = true; $('#g-code').hidden = false; $('#g-code').value = ''; $('#g-code').focus();
-        $('#g-lead').textContent = 'If that email is on the DOL team list, a 6-digit code is on its way.';
+        $('#g-lead').textContent = 'If that email is on the DOL team list, a code and a one-tap link are on the way.';
         btn.textContent = 'Open The Desk'; $('#g-alt').hidden = false;
       } else {
         const r = await api({action: 'admin_verify', email, code: $('#g-code').value});
@@ -666,7 +666,21 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
     $('#gate').hidden = true; $('#app').hidden = false; route(); loadSnap(); load();
     clearInterval(start.t); start.t = setInterval(() => { if (!document.hidden && view === 'today') load(true); }, 120000);
   }
-  if (key) start(); else showGate('');
+  $('#g-code').addEventListener('input', () => {
+    const c = $('#g-code'), d = c.value.replace(/\D/g, '').slice(0, 6);
+    if (c.value !== d) c.value = d;
+    if (d.length === 6 && !$('#g-btn').disabled) $('#g-form').requestSubmit();
+  });
+  // One-tap link from the code email.
+  const magic = new URLSearchParams(location.hash.slice(1)).get('m');
+  if (magic) {
+    history.replaceState(null, '', location.pathname);
+    $('#gate').hidden = false; $('#g-lead').textContent = 'Signing you in.';
+    api({action: 'admin_verify', magic}).then(r => {
+      if (r.ok) { key = r.key; localStorage.setItem(KEY, key); localStorage.removeItem(SNAP); start(); }
+      else showGate('That link expired or was already used. Send a new code.');
+    }).catch(() => showGate('Could not reach the server. Try the link again.'));
+  } else if (key) start(); else showGate('');
 })();
 </script>
 </body>
