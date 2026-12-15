@@ -67,7 +67,9 @@ const COLUMNS = [
   // DOL-set rate for this deal (overrides the partner's rate and the default). Set from the master portal.
   ['Rate %', 'rate_pct', 70],
   // Set when the partner withdraws a deal in the portal. The row is never deleted (audit trail and the 24-month lock).
-  ['Withdraw reason', 'withdraw_reason', 200]
+  ['Withdraw reason', 'withdraw_reason', 200],
+  // Residential (owner-occupied) deals go to our residential lending partner. "CCM: David Schley" = borrower sent to his CrossCountry application link.
+  ['Routed to', 'routed', 140]
 ];
 const REP_COLUMNS = ['Rep ID', 'Name', 'Company', 'Email', 'Phone', 'Ref code', 'Parent rep ID', 'Status', 'Key hash', 'Key issued', 'Created', 'Notes',
   'Agreement accepted', 'Agreement version', 'W-9 verified', 'ID verified', 'Bank verified', 'Docs folder',
@@ -243,7 +245,7 @@ function publicRep_(r) {
 /** Intake form and portal post here (text/plain JSON). A post with no action is a deal submission. */
 // Reads run side by side. Only actions that write take the script lock, so one partner's page load never waits behind another's.
 const READ_ACTIONS = {ping: 1, boot: 1, me: 1, pipeline: 1, referrals: 1, wallet: 1, claimables: 1, messages: 1, login_start: 1, admin_start: 1, admin_overview: 1, admin_payouts: 1};
-const BACKEND_VERSION = 'perf-2';
+const BACKEND_VERSION = 'perf-3';
 function doPost(e) {
   resetRequest_();
   let p = {};
@@ -353,7 +355,7 @@ function submit_(p) {
   const d = p.deal;
   if (!d || !d.loan_type || !d.loan_amount) return {ok: false, error: 'missing required fields'};
   // Never trust rep fields sent by the browser: they come only from the Reps tab below.
-  ['rep_id', 'parent_rep_id', 'referred_by', 'submitted_via', 'rep_update', 'status_updated', 'lender', 'next_step'].forEach(k => { delete d[k]; });
+  ['rep_id', 'parent_rep_id', 'referred_by', 'submitted_via', 'rep_update', 'status_updated', 'lender', 'next_step', 'routed'].forEach(k => { delete d[k]; });
   Object.keys(d).forEach(k => { if (typeof d[k] === 'string') d[k] = d[k].slice(0, 2000); });
   const existing = records_(sheet_());
   const taken = {}; existing.forEach(r => { taken[String(r['Deal ID'])] = 1; });
@@ -382,7 +384,12 @@ function submit_(p) {
   const hdrs = ensureHeaders_(sh);
   d.attribution = attribution_(d, existing);
   d.dup_of = dupOf_(d, existing);
-  if (d.occupancy === 'owner_occupied') d.hold_reason = 'Owner-occupied: route to residential partner. No referral fee.';
+  const ccm = d.occupancy === 'owner_occupied';
+  if (ccm) {
+    d.hold_reason = 'Owner-occupied: route to residential partner. No referral fee.';
+    d.routed = CCM_ROUTE; d.lender = 'David Schley (CCM)';
+    d.next_step = 'Borrower applies at the CCM link (URLA). Confirm with David that it came in.';
+  }
   sh.appendRow(toRow_(d, hdrs));
   bustOverview_();
   const row = sh.getLastRow();
@@ -401,8 +408,12 @@ function submit_(p) {
         body: 'We received your deal ' + d.deal_id + '. You will hear back within 24 hours.\n\nTrack it live in your partner portal:\n' + PORTAL_URL + '#' + q});
     } catch (mailErr) { console.error(mailErr); }
   }
-  return {ok: true, deal_id: d.deal_id, row: row};
+  const out = {ok: true, deal_id: d.deal_id, row: row};
+  if (ccm) out.apply_url = ccmUrl_();
+  return out;
 }
+const CCM_ROUTE = 'CCM: David Schley';
+function ccmUrl_() { const u = String(settings_().ccm_apply_url || '').trim(); return /^https:\/\//.test(u) ? u : ''; }
 
 function iso_(v) { return v instanceof Date ? v.toISOString() : (v ? String(v) : ''); }
 function num_(v) { const n = parseFloat(String(v).replace(/[^0-9.]/g, '')); return isNaN(n) ? null : n; }
@@ -418,6 +429,7 @@ function pipeline_(rep) {
   const mine = deals.filter(r => r['Rep ID'] === id).map(r => Object.assign(base(r), {
     purpose: r['Purpose'], city: r['City'], borrower: r['Borrower'], rep_update: r['Rep update'] || '',
     needs: needsList_(r['Needs']), uploads: uploadsFor_(r['Deal ID']), flag: partnerFlag_(r),
+    routed: String(r['Routed to'] || '').trim() ? 'residential' : '', apply_url: String(r['Routed to'] || '').trim() ? ccmUrl_() : '',
     timeline: timeline_(r, events[r['Deal ID']] || [])}));
   // Downline: status only. No borrower, address, financials, lender or notes.
   const downline = deals.filter(r => r['Rep ID'] !== id && (r['Parent rep ID'] === id || r['Referred by'] === id)).map(r => Object.assign(base(r), {
@@ -632,6 +644,10 @@ function short$_(n) {
   return '$' + n;
 }
 function dealSubject_(d) {
+  if (d.routed) return '[CCM residential] ' + dealSubject0_(d);
+  return dealSubject0_(d);
+}
+function dealSubject0_(d) {
   const prod = (LABELS.loan_type && LABELS.loan_type[d.loan_type]) || d.loan_type || 'Deal';
   return 'New deal ' + d.deal_id + ': ' + prod + ' · ' + short$_(d.loan_amount) + (d.property_state ? ' · ' + String(d.property_state).slice(0, 20) : '') + (d.dup_of ? ' · possible duplicate of ' + d.dup_of : '');
 }
@@ -834,6 +850,7 @@ const SETTING_DEFAULTS = [
   ['alert_emails', 'contact@dolcapsolutions.com, mani@dolcapsolutions.com, ryan@dolcapsolutions.com', 'Who gets deal, signup, upload and payout alerts. Comma separated. Add or remove addresses here; no code change needed.'],
   ['admin_emails', 'mani@dolcapsolutions.com, ryan@dolcapsolutions.com', 'Who can sign in to the master portal (intake.dolcapsolutions.com/admin). Comma separated. Add other inboxes here, never in the code. Removing an address signs it out on its next request.'],
   ['send_from', 'contact@dolcapsolutions.com', 'Address every portal email comes from. Must be a verified "Send mail as" alias in the Gmail of the account that owns this script; if it is not, emails fall back to that account\'s own address.'],
+  ['ccm_apply_url', 'https://app.crosscountrymortgage.com/#/signup?referrerId=david.schley%40ccm.com', 'Borrower application link for residential (owner-occupied) deals: David Schley, CrossCountry Mortgage. Shown after the form is sent and in the partner portal. No referral fee is paid on these deals (RESPA Section 8).'],
   ['sms_codes', 'No', 'Yes = also text the sign-in code to an Active partner\'s phone on file (never a number typed at signup). Needs Twilio keys in Apps Script > Project Settings > Script properties: TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM.'],
   ['email_iso_receipt', 'Yes', 'Yes = email a receipt with a "track it in your portal" link to anyone who submits on the public form.']
 ];
@@ -1021,6 +1038,7 @@ function payoutsSheet_() { return tab_(PAYOUTS_SHEET, PAYOUT_COLUMNS); }
 /** Why a deal earns nothing, or '' if it can earn. */
 function gate_(d) {
   const a = String(d['Attribution'] || ''), hold = String(d['Hold reason'] || '').trim();
+  if (String(d['Routed to'] || '').trim()) return 'Residential: sent to our residential lending partner. No referral fee (RESPA Section 8)';
   if (/^Self-referral/.test(a)) return 'Self-referral: partner is the borrower';
   if (/^Existing Account/.test(a)) return 'Existing Account (Agreement 1.5)';
   if (hold) return 'On hold: ' + hold;
@@ -1268,7 +1286,7 @@ const ADMIN_LOG_SHEET = 'Admin log';
 const ADMIN_DEAL_FIELDS = {status: 'Status', next_step: 'Next step', needs: 'Needs', rep_update: 'Rep update', hold_reason: 'Hold reason',
   lender: 'Lender', tier: 'Tier', rate_pct: 'Rate %', bp_verified: 'Business purpose', docs_complete: 'Docs complete',
   fee_client: 'Fee collected (client)', fee_lender: 'Fee from lender', fee_date: 'Fee collected date', refund_date: 'Client refund date',
-  attr_status: 'Attribution status', attr_note: 'Attribution note', rep_id: 'Rep ID'};
+  attr_status: 'Attribution status', attr_note: 'Attribution note', rep_id: 'Rep ID', routed: 'Routed to'};
 const ADMIN_DATE_FIELDS = {fee_date: 1, refund_date: 1};
 const ADMIN_YES_FIELDS = {bp_verified: 1, docs_complete: 1};
 
@@ -1358,7 +1376,7 @@ function adminOverview_(who) {
       fee_client: num_(r['Fee collected (client)']), fee_lender: num_(r['Fee from lender']),
       fee_date: iso_(r['Fee collected date']), refund_date: iso_(r['Client refund date']),
       notes: String(r['Notes'] || '').slice(0, 1500), docs_link: r['Docs link'] || '', docs_folder: r['Docs folder'] || '',
-      uploads: ups[r['Deal ID']] || [], pay_gate: gate_(r)};
+      uploads: ups[r['Deal ID']] || [], pay_gate: gate_(r), routed: String(r['Routed to'] || '')};
   }).sort((x, y) => String(y.received).localeCompare(String(x.received)));
   const repOut = reps.map(r => ({rep_id: r['Rep ID'], name: r['Name'] || '', company: r['Company'] || '', email: r['Email'] || '', phone: r['Phone'] || '',
     status: r['Status'] || '', parent: r['Parent rep ID'] || '', parent_name: names[r['Parent rep ID']] || '', created: iso_(r['Created']),
@@ -1377,7 +1395,7 @@ function adminOverview_(who) {
     author: m['From'] === 'DOL' ? String(m['Author'] || '') : '', text: String(m['Text'] || ''), read: m['From'] === 'DOL' || yes_(m['Read by DOL'])}));
   const open = deals.filter(d => !/^(Closed|Dead|Withdrawn)$/.test(d.status));
   const sum = list => list.reduce((s, d) => s + (d.amount || 0), 0);
-  const out = {ok: true, me: who, statuses: STATUSES, partner_statuses: REP_STATUS, deals: deals, reps: repOut, claims: claims, payouts: payouts, messages: msgs,
+  const out = {ok: true, me: who, ccm_url: ccmUrl_(), statuses: STATUSES, partner_statuses: REP_STATUS, deals: deals, reps: repOut, claims: claims, payouts: payouts, messages: msgs,
     flat_pct: S.flat_pct, totals: {open: open.length, open_volume: sum(open), stale: open.filter(d => d.stale).length, needs: open.filter(d => d.needs.trim()).length,
       holds: open.filter(d => d.hold_reason).length, dups: deals.filter(d => d.dup_of && !/^(Dead|Withdrawn)$/.test(d.status)).length,
       claims: claims.filter(c => c.status === 'Pending').length, payable: payouts.filter(x => x.status === 'Payable').reduce((s, x) => s + x.amount, 0),

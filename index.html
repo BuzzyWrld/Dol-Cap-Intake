@@ -290,6 +290,8 @@ body.embed .grid{padding-bottom:8px}
 .hero{flex-direction:column;align-items:center;text-align:center}
 .sh{justify-content:center;text-align:center}
 .done{text-align:center}.done .seal{margin-left:auto;margin-right:auto}.done .actions{justify-content:center}.done .sheet{text-align:left}
+.ccm{margin:18px auto;max-width:560px;padding:16px 18px;border:1px solid var(--gold2,#E8C97A);border-radius:14px;text-align:center}
+.ccm p{margin:8px 0 12px;font-size:14px;color:var(--muted,#aaa)}
 </style>
 </head>
 <body>
@@ -483,7 +485,7 @@ body.embed .grid{padding-bottom:8px}
             <label class="chip"><input type="radio" name="occupancy" value="investment"><span>Investment / business purpose</span></label>
             <label class="chip"><input type="radio" name="occupancy" value="owner_occupied"><span>Borrower will live there</span></label>
           </div>
-          <p class="hint" id="ooNote" hidden style="margin-top:10px;font-size:13px;color:var(--muted)">Owner-occupied homes go to our residential partner. Send it anyway and we'll route it.</p>
+          <p class="hint" id="ooNote" hidden style="margin-top:10px;font-size:13px;color:var(--muted)">Homes the borrower will live in go to our residential lending partner. Send it and you'll get the borrower's application link.</p>
         </div>
         <div class="err" data-err="occupancy">Tell us if the borrower will live in the property.</div>
       </fieldset>
@@ -570,6 +572,11 @@ body.embed .grid{padding-bottom:8px}
         <h2>Deal received.</h2>
         <div class="id" id="dealId"></div>
         <p>You'll hear back with an indication within 24 hours. Copy the deal sheet below for your records.</p>
+        <div class="ccm" id="ccm" hidden>
+          <b>Next: the borrower applies with our residential lending partner.</b>
+          <p>CrossCountry Mortgage handles homes the borrower will live in. Send the borrower this link. They enter SSN, income and assets only there, never by email.</p>
+          <div class="actions"><a class="btn gold" id="ccmOpen" target="_blank" rel="noopener">Open Borrower Application</a><button type="button" class="btn ghost" id="ccmCopy">Copy link</button></div>
+        </div>
         <div class="sheet" id="sheet"></div>
         <div class="actions">
           <a class="btn gold" id="trackLink" href="portal#signup=1" hidden>Track It In Your Portal</a>
@@ -875,7 +882,7 @@ JSON with the field names works too.'></textarea>
     const d = getDeal(); let id = newId(); d.deal_id = id; d.submitted_at = new Date().toISOString();
     let text = sheetText(d, id);
     const btn = $('#submit'); btn.disabled = true; btn.firstChild.textContent = 'Sending… ';
-    let ok = false;
+    let ok = false, applyUrl = '';
     try {
       // text/plain avoids a CORS preflight, which Apps Script can't answer
       const send = who => fetch(CONFIG.endpoint, {method:'POST', body: JSON.stringify({ deal:d, deal_sheet:text, website: form.elements.website.value, ...who })});
@@ -884,6 +891,7 @@ JSON with the field names works too.'></textarea>
       if (j.error === 'invalid_key') { r = await send({}); j = await r.json().catch(() => ({})); } // expired portal session: still deliver the deal
       ok = r.ok && j.ok === true;
       if (ok && j.deal_id && j.deal_id !== id) { text = text.split(id).join(j.deal_id); id = j.deal_id; d.deal_id = id; }
+      applyUrl = ok && /^https:\/\/app\.crosscountrymortgage\.com\//.test(String(j.apply_url || '')) ? j.apply_url : '';
     } catch (_) { ok = false; }
     btn.disabled = false; btn.firstChild.textContent = 'Send to desk';
     sent = true;
@@ -893,6 +901,8 @@ JSON with the field names works too.'></textarea>
       $('#done h2').textContent = 'Almost there.';
       $('#done p').innerHTML = `We couldn't reach the desk automatically. <a style="color:var(--gold2)" href="mailto:${CONFIG.contactEmail}?subject=${encodeURIComponent('New deal ' + id)}&body=${encodeURIComponent(text)}">Email this deal sheet</a> to ${CONFIG.contactEmail}.`;
     }
+    $('#ccm').hidden = !applyUrl;
+    if (applyUrl) { $('#ccmOpen').href = applyUrl; $('#ccmCopy').onclick = () => navigator.clipboard.writeText(applyUrl).then(() => toast('Application link copied')); }
     steps.forEach(s => s.classList.remove('on')); document.body.classList.remove('all');
     $('#nav').style.display = 'none'; $('#done').classList.add('on');
     const tl = $('#trackLink');

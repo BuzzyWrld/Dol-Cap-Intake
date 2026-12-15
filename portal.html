@@ -756,6 +756,7 @@ details.terms summary{justify-content:center}
     const extra = (d.uploads || []).filter(u => !u.need || !(d.needs || []).includes(u.need)).map(u => `<div class="doc"><i class="got"></i><span>${esc(u.file)}</span></div>`).join('');
     return `<div class="db">
       ${d.flag ? `<div class="flag">${esc(d.flag)}</div>` : ''}
+      ${d.routed && d.apply_url ? `<div class="flag">Residential: this borrower applies with our residential lending partner, CrossCountry Mortgage. <a href="${esc(d.apply_url)}" target="_blank" rel="noopener" style="color:var(--gold2)">Borrower application link</a>. No referral fee on home loans for the borrower to live in.</div>` : ''}
       <div><h3>Progress · ${esc(d.deal_id)}</h3><ul class="tl">${steps}</ul></div>
       ${gone(d.status) ? (extra ? `<div><h3>Documents</h3>${extra}</div>` : '') : `<div><h3>Documents</h3>${needs}${extra}${!needs && !extra ? '<p class="s" style="color:var(--dim);font-size:13.5px;padding:6px 0 12px">Nothing needed right now.</p>' : ''}
         <label class="btn line sm up" style="margin-top:14px"><svg class="i"><use href="#i-up"/></svg>Add Document<input type="file" data-up="${esc(d.deal_id)}" data-need=""></label></div>`}
