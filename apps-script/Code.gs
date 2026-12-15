@@ -94,7 +94,7 @@ const LABELS = {
 
 function sheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  return ss.getSheetByName(SHEET_NAME) || ss.getSheets()[0].setName(SHEET_NAME);
+  return byName_(SHEET_NAME) || ss.getSheets()[0].setName(SHEET_NAME);
 }
 
 /* ---------- rows are mapped by header name, so columns can be moved or added safely ---------- */
@@ -165,7 +165,7 @@ function setupFreshSheet() {
 
 function repsSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sh = ss.getSheetByName(REPS_SHEET);
+  let sh = byName_(REPS_SHEET);
   if (!sh) {
     sh = ss.insertSheet(REPS_SHEET);
     sh.getRange(1, 1, 1, REP_COLUMNS.length).setValues([REP_COLUMNS])
@@ -175,19 +175,25 @@ function repsSheet_() {
       .setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(REP_STATUSES, true).build());
     sh.hideColumns(REP_COLUMNS.indexOf('Key hash') + 1);
   }
+  if (!due_('reps_headers')) return sh;
   const have = headers_(sh), missing = REP_COLUMNS.filter(h => have.indexOf(h) < 0);
   if (missing.length) sh.getRange(1, have.length + 1, 1, missing.length).setValues([missing]).setFontWeight('bold').setFontColor('#E8C97A').setBackground('#121215');
   return sh;
 }
 /** All rows of a sheet as objects keyed by header, plus _row (1-based sheet row). */
 function records_(sh) {
-  const lr = sh.getLastRow(), lc = sh.getLastColumn();
-  if (lr < 2) return [];
-  const vals = sh.getRange(1, 1, lr, lc).getValues();
+  const mk = memo_ && sh.getName();
+  if (mk && memo_[mk]) return memo_[mk];
+  const vals = sh.getDataRange().getValues(); // one call instead of three
+  if (vals.length < 2) return mk ? (memo_[mk] = []) : [];
   const h = vals[0].map(x => String(x).trim());
-  return vals.slice(1).map((r, i) => { const o = {_row: i + 2}; h.forEach((k, j) => { o[k] = r[j]; }); return o; });
+  let last = vals.length; while (last > 1 && vals[last - 1].every(x => x === '' || x == null)) last--;
+  const out = vals.slice(1, last).map((r, i) => { const o = {_row: i + 2}; h.forEach((k, j) => { o[k] = r[j]; }); return o; });
+  if (mk) memo_[mk] = out;
+  return out;
 }
 function setCells_(sh, row, obj) {
+  memo_ = null; if (sh.getName() === SETTINGS_SHEET) { settingsMemo_ = null; try { CacheService.getScriptCache().remove(SETTINGS_CACHE); } catch (_) {} } // a write makes memoized reads stale
   const h = headers_(sh);
   Object.keys(obj).forEach(k => { const j = h.indexOf(k); if (j >= 0) sh.getRange(row, j + 1).setValue(safe_(obj[k])); });
 }
@@ -235,13 +241,20 @@ function publicRep_(r) {
 /* ---------- web app ---------- */
 
 /** Intake form and portal post here (text/plain JSON). A post with no action is a deal submission. */
+// Reads run side by side. Only actions that write take the script lock, so one partner's page load never waits behind another's.
+const READ_ACTIONS = {ping: 1, boot: 1, me: 1, pipeline: 1, referrals: 1, wallet: 1, claimables: 1, messages: 1, login_start: 1, admin_start: 1, admin_overview: 1, admin_payouts: 1};
+const BACKEND_VERSION = 'perf-1';
 function doPost(e) {
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) return json_({ok: false, error: 'busy'});
+  resetRequest_();
+  let p = {};
+  try { p = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (_) { return json_({ok: false, error: 'bad_json'}); }
+  if (p.website) return json_({ok: true}); // honeypot: bots fill it, people never see it
+  const a = p.action || 'submit';
+  if (a === 'ping') return json_({ok: true, version: BACKEND_VERSION});
+  if (READ_ACTIONS[a]) memoOn_(); // read-only requests read each tab once
+  const lock = READ_ACTIONS[a] ? null : LockService.getScriptLock();
+  if (lock && !lock.tryLock(20000)) return json_({ok: false, error: 'busy'});
   try {
-    const p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    if (p.website) return json_({ok: true}); // honeypot: bots fill it, people never see it
-    const a = p.action || 'submit';
     if (a === 'submit') return json_(submit_(p));
     if (a === 'join') return json_(signup_(p)); // old join links use the same verified flow
     if (a === 'signup') return json_(signup_(p));
@@ -256,6 +269,7 @@ function doPost(e) {
     }
     const rep = repByKey_(p.key);
     if (!rep) return json_({ok: false, error: 'invalid_key'});
+    if (a === 'boot') return json_(boot_(rep));
     if (a === 'me') return json_({ok: true, rep: publicRep_(rep), portal_url: PORTAL_URL, form_url: FORM_URL, terms: publicTerms_()});
     if (a === 'pipeline') return json_(pipeline_(rep));
     if (a === 'referrals') return json_(referrals_(rep));
@@ -274,7 +288,65 @@ function doPost(e) {
   } catch (err) {
     console.error(err);
     return json_({ok: false, error: String(err)});
-  } finally { lock.releaseLock(); }
+  } finally { if (lock) lock.releaseLock(); }
+}
+
+/* ---------- speed helpers ---------- */
+
+/** Runs a write from inside a read action under the script lock (no-op wrap if this request already holds it). */
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  if (lock.hasLock && lock.hasLock()) return fn();
+  if (!lock.tryLock(20000)) throw new Error('busy');
+  if (memo_) memo_ = {}; // re-read under the lock: another request may have written meanwhile
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+/** Per-request memo of whole-tab reads. Only switched on for read-only work, after any writes in that request. */
+let memo_ = null, sheets_ = {};
+function memoOn_() { memo_ = {}; }
+/** Tab lookup, remembered for the rest of the request. */
+function byName_(name) { return sheets_[name] || (sheets_[name] = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name)); }
+/** Cache values over 100 KB are split into pieces (CacheService limit). */
+function cachePutBig_(k, str, ttl) {
+  try {
+    const c = CacheService.getScriptCache(), size = 90000, n = Math.ceil(str.length / size);
+    if (n > 20) return;
+    const o = {}; o[k] = 'parts:' + n; for (let i = 0; i < n; i++) o[k + '_' + i] = str.slice(i * size, (i + 1) * size);
+    c.putAll(o, ttl);
+  } catch (err) { console.error(err); }
+}
+function cacheGetBig_(k) {
+  try {
+    const c = CacheService.getScriptCache(), head = c.get(k);
+    if (!head || head.indexOf('parts:') !== 0) return null;
+    const n = Number(head.slice(6)), keys = []; for (let i = 0; i < n; i++) keys.push(k + '_' + i);
+    const got = c.getAll(keys); let s = '';
+    for (let i = 0; i < n; i++) { if (got[keys[i]] == null) return null; s += got[keys[i]]; }
+    return s;
+  } catch (_) { return null; }
+}
+/** Payouts as last calculated if fresh (5 min, or until any write), else recalculated once under the lock. */
+const PAYOUTS_FRESH = 'po_fresh', PAYOUTS_TTL = 300;
+function payoutRows_() {
+  if (CacheService.getScriptCache().get(PAYOUTS_FRESH)) return records_(payoutsSheet_()).filter(o => o['Payout ID']);
+  return withLock_(() => recalcPayouts_());
+}
+/** Header and dropdown checks run at most every 6 hours instead of on every request. */
+function due_(k) { return onceFor_('due_' + k, 21600); }
+let claimed_ = false;
+/** Clears per-request memos (Apps Script starts each request fresh; this keeps tests and triggers honest too). */
+function resetRequest_() { memo_ = null; sheets_ = {}; claimed_ = false; settingsMemo_ = null; }
+/** One round trip for the whole partner portal: profile, terms, deals, wallet, network, older deals, messages. */
+function boot_(rep) {
+  claimDeals_(rep); payoutRows_(); // the only writes, done first
+  if (!memo_) memoOn_();
+  return {ok: true, version: BACKEND_VERSION, rep: publicRep_(rep), terms: publicTerms_(), portal_url: PORTAL_URL, form_url: FORM_URL,
+    pipeline: pipeline_(rep), wallet: wallet_(rep), referrals: referrals_(rep), claimables: claimables_(rep), messages: messages_(rep)};
+}
+/** Time trigger (every 10 minutes, set by "Turn on status-change tracking"): keeps payouts current so page loads only read. */
+function warmUp() {
+  resetRequest_();
+  try { withLock_(() => recalcPayouts_()); } catch (err) { console.error(err); }
 }
 
 function submit_(p) {
@@ -424,15 +496,18 @@ function signup_(p) {
 /** Deals sent on the public form with this partner's (verified) email now show in their portal. */
 function claimDeals_(rep) {
   const email = String(rep['Email'] || '').toLowerCase();
-  if (!email) return 0;
-  const sh = sheet_(); ensureHeaders_(sh);
-  let n = 0;
-  records_(sh).forEach(r => {
-    if (!r['Rep ID'] && String(r['ISO email']).trim().toLowerCase() === email && !/^Disputed/.test(String(r['Attribution status']))) {
-      setCells_(sh, r._row, {'Rep ID': rep['Rep ID'], 'Attribution status': 'Verified (email match)'}); n++;
-    }
+  if (!email || claimed_) return 0;
+  claimed_ = true;
+  const sh = sheet_();
+  const match = r => !r['Rep ID'] && String(r['ISO email']).trim().toLowerCase() === email && !/^Disputed/.test(String(r['Attribution status']));
+  if (!records_(sh).some(match)) return 0; // usual case: nothing to claim, no write, no lock
+  return withLock_(() => {
+    ensureHeaders_(sh);
+    let n = 0;
+    records_(sh).forEach(r => { if (match(r)) { setCells_(sh, r._row, {'Rep ID': rep['Rep ID'], 'Attribution status': 'Verified (email match)'}); n++; } });
+    if (n) bustOverview_();
+    return n;
   });
-  return n;
 }
 
 /* ---------- attribution for deals sent before the portal ---------- */
@@ -440,7 +515,7 @@ function claimDeals_(rep) {
 const CLAIMS_SHEET = 'Claims';
 const CLAIM_COLUMNS = ['Time', 'Claim ID', 'Rep ID', 'Partner', 'Type', 'Deal ID', 'Detail', 'Evidence', 'Status', 'DOL note', 'Applied'];
 function claimsSheet_() {
-  const isNew = !SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CLAIMS_SHEET);
+  const isNew = !byName_(CLAIMS_SHEET);
   const sh = tab_(CLAIMS_SHEET, CLAIM_COLUMNS);
   if (isNew && sh.getMaxRows() > 1) sh.getRange(2, CLAIM_COLUMNS.indexOf('Status') + 1, sh.getMaxRows() - 1)
     .setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Pending', 'Approved', 'Rejected'], true).build());
@@ -684,13 +759,18 @@ function installStatusTrigger() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'onDealEdit').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('onDealEdit').forSpreadsheet(ss).onEdit().create();
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'warmUp').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('warmUp').timeBased().everyMinutes(10).create();
   ensureHeaders_(sheet_()); ensureStatusValidation_(sheet_(), true); repsSheet_(); settings_(); timelineSheet_(); uploadsSheet_(); payoutsSheet_(); claimsSheet_();
   SpreadsheetApp.getUi().alert('Done. When you change a deal\'s Status, Rep update or Needs, the partner\'s portal updates and (if notify_partners is Yes in Settings) they get an email. Fee columns recalculate payouts.');
 }
 /** Stamps "Status updated", logs the partner-facing timeline, emails the partner, and recalculates payouts when fee columns change. */
 function onDealEdit(e) {
   const sh = e.range.getSheet();
+  // Hand edits on these tabs change what partners and the master portal see: drop the cached copies so the next load is current.
+  if ([PAYOUTS_SHEET, REPS_SHEET, SETTINGS_SHEET, MESSAGES_SHEET, UPLOADS_SHEET].indexOf(sh.getName()) >= 0) { bustOverview_(); return; }
   if ((sh.getName() !== SHEET_NAME && sh.getName() !== CLAIMS_SHEET) || e.range.getRow() < 2) return;
+  resetRequest_();
   const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return;
   try { bustOverview_(); if (sh.getName() === CLAIMS_SHEET) applyClaims_(); else onDealEdit_(e, sh); } finally { lock.releaseLock(); }
 }
@@ -759,7 +839,7 @@ const SETTING_DEFAULTS = [
 
 function tab_(name, headers) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sh = ss.getSheetByName(name);
+  let sh = byName_(name);
   if (!sh) {
     sh = ss.insertSheet(name);
     sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setFontColor('#E8C97A').setBackground('#121215');
@@ -767,7 +847,11 @@ function tab_(name, headers) {
   }
   return sh;
 }
+let settingsMemo_ = null;
+const SETTINGS_CACHE = 'settings_v1';
 function settings_() {
+  if (settingsMemo_) return settingsMemo_;
+  try { const c = CacheService.getScriptCache().get(SETTINGS_CACHE); if (c) return (settingsMemo_ = JSON.parse(c)); } catch (_) {}
   const sh = tab_(SETTINGS_SHEET, ['Setting', 'Value', 'What it does']);
   const have = {}; records_(sh).forEach(r => { have[String(r['Setting']).trim()] = r['Value']; });
   const add = SETTING_DEFAULTS.filter(d => !(d[0] in have));
@@ -777,7 +861,8 @@ function settings_() {
     .forEach(k => { out[k] = num_(out[k]) || 0; });
   out.fee_basis = String(out.fee_basis).trim() === 'all_gross' ? 'all_gross' : 'client_collected';
   out.payout_per = String(out.payout_per).trim() === 'deal' ? 'deal' : 'client';
-  return out;
+  try { CacheService.getScriptCache().put(SETTINGS_CACHE, JSON.stringify(out), 300); } catch (_) {}
+  return (settingsMemo_ = out);
 }
 function publicTerms_() {
   const S = settings_();
@@ -995,6 +1080,8 @@ function recalcPayouts_() {
   });
   // Rows that were paid by hand but no longer compute (deal edited) are kept so nothing paid disappears.
   Object.keys(keep).forEach(id => { if (keep[id]['Paid date'] && !out.some(o => o['Payout ID'] === id)) { const r = Object.assign({}, keep[id]); delete r._row; r['Status'] = 'Paid (review: deal changed)'; out.push(r); } });
+  try { CacheService.getScriptCache().put(PAYOUTS_FRESH, '1', PAYOUTS_TTL); } catch (_) {}
+  if (memo_) delete memo_[PAYOUTS_SHEET];
   sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), PAYOUT_COLUMNS.length).clearContent();
   if (out.length) {
     sh.getRange(2, 1, out.length, PAYOUT_COLUMNS.length).setValues(out.map(o => safeRow_(PAYOUT_COLUMNS.map(h => o[h] === undefined ? '' : o[h]))));
@@ -1006,7 +1093,7 @@ function recalcPayouts_() {
 }
 
 function wallet_(rep) {
-  const rows = recalcPayouts_().filter(r => r['Rep ID'] === rep['Rep ID']);
+  const rows = payoutRows_().filter(r => r['Rep ID'] === rep['Rep ID']);
   const items = rows.map(r => ({id: r['Payout ID'], type: r['Type'], deal_id: r['Deal ID'], product: r['Product'],
     client: r['Type'] === 'Personal' ? r['Client'] : '', // referral lines never show the other partner's client
     basis: r['Fee basis'], rate: r['Rate'], amount: num_(r['Amount']) || 0, status: r['Status'], reason: r['Type'] === 'Personal' ? r['Reason'] : '',
@@ -1191,7 +1278,7 @@ function admin_(who, a, p) {
   if (a === 'admin_claim') return adminClaim_(who, p);
   if (a === 'admin_rep') return adminRep_(who, p);
   if (a === 'admin_payout') return adminPayout_(who, p);
-  if (a === 'admin_payouts') return {ok: true, payouts: recalcPayouts_().map(publicPayout_)};
+  if (a === 'admin_payouts') return {ok: true, payouts: payoutRows_().map(publicPayout_)};
   if (a === 'admin_reply') return adminReply_(who, p);
   if (a === 'admin_mark_read') return adminMarkRead_(who, p);
   if (a === 'admin_signout') { PropertiesService.getScriptProperties().deleteProperty('adm_' + hash_(p.key)); return {ok: true}; }
@@ -1208,12 +1295,14 @@ function publicPayout_(o) {
     client: o['Client'], amount: num_(o['Amount']) || 0, status: o['Status'], reason: o['Reason'], payable: iso_(o['Payable date']),
     paid: iso_(o['Paid date']), paid_ref: o['Paid ref'] || '', requested: /^Payout requested/.test(String(o['Admin note'] || ''))};
 }
-const OVERVIEW_CACHE = 'adm_overview', OVERVIEW_TTL = 30, DEBUG_TIMING = false;
-function bustOverview_() { try { CacheService.getScriptCache().remove(OVERVIEW_CACHE); } catch (_) {} }
+const OVERVIEW_CACHE = 'adm_overview', OVERVIEW_TTL = 120, DEBUG_TIMING = false; // every write clears it, so 2 minutes only covers hand edits outside the Deals and Claims tabs
+function bustOverview_() { try { CacheService.getScriptCache().removeAll([OVERVIEW_CACHE, PAYOUTS_FRESH, SETTINGS_CACHE]); } catch (_) {} }
 function adminOverview_(who) {
   const t0 = Date.now(), lap = {};
-  try { const hit = CacheService.getScriptCache().get(OVERVIEW_CACHE); if (hit) { const o = JSON.parse(hit); o.me = who; o.cached = true; return o; } } catch (_) {}
-  const sh = sheet_(); ensureHeaders_(sh); ensureStatusValidation_(sh);
+  try { const hit = cacheGetBig_(OVERVIEW_CACHE); if (hit) { const o = JSON.parse(hit); o.me = who; o.cached = true; return o; } } catch (_) {}
+  const sh = sheet_();
+  if (due_('deals_schema')) withLock_(() => { ensureHeaders_(sh); ensureStatusValidation_(sh); });
+  memoOn_();
   const S = settings_();
   const ups = {}; records_(uploadsSheet_()).forEach(u => { (ups[u['Deal ID']] = ups[u['Deal ID']] || []).push({t: iso_(u['Time']), need: u['Need'] || '', file: u['File']}); });
   lap.setup = Date.now() - t0;
@@ -1262,7 +1351,7 @@ function adminOverview_(who) {
       withdrawn: deals.filter(d => d.status === 'Withdrawn').length}};
   lap.total = Date.now() - t0;
   if (DEBUG_TIMING) { console.log('adminOverview_ ms ' + JSON.stringify(lap)); out._timing = lap; }
-  try { const js = JSON.stringify(out); if (js.length < 95000) CacheService.getScriptCache().put(OVERVIEW_CACHE, js, OVERVIEW_TTL); } catch (_) {}
+  cachePutBig_(OVERVIEW_CACHE, JSON.stringify(out), OVERVIEW_TTL);
   return out;
 }
 
