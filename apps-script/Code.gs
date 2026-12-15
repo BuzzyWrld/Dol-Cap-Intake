@@ -269,7 +269,7 @@ function publicRep_(r) {
 /** Intake form and portal post here (text/plain JSON). A post with no action is a deal submission. */
 // Reads run side by side. Only actions that write take the script lock, so one partner's page load never waits behind another's.
 const READ_ACTIONS = {ping: 1, boot: 1, me: 1, pipeline: 1, referrals: 1, wallet: 1, claimables: 1, messages: 1, login_start: 1, admin_start: 1, admin_overview: 1, admin_payouts: 1};
-const BACKEND_VERSION = 'ops-2';
+const BACKEND_VERSION = 'ops-3';
 function doPost(e) {
   resetRequest_();
   let p = {};
@@ -756,6 +756,7 @@ function onOpen() {
     .addItem('Apply approved claims', 'menuApplyClaims')
     .addItem('Score sources (Sources tab)', 'menuScoreSources')
     .addItem('Run deal ops sweep now', 'menuOpsSweep')
+    .addItem('Send approval digest now', 'menuApprovalDigest')
     .addItem('Open payout settings', 'menuSettings')
     .addSeparator()
     .addItem('Turn on status-change tracking and emails', 'installStatusTrigger')
@@ -922,7 +923,9 @@ const SETTING_DEFAULTS = [
   ['business_hours', '9-18', 'Deal ops: business hours in New York time, Monday to Friday, as start-end on a 24 hour clock.'],
   ['holidays', '2026-12-25, 2027-01-01', 'Deal ops: dates (yyyy-mm-dd, comma separated) that do not count as business days.'],
   ['ops_alerts', 'Yes', 'Yes = email the principals (admin_emails) when a deal crosses the DOL time limit. One email per deal per wait.'],
-  ['chase_drafts', 'Yes', 'Yes = draft 48 hour chase emails in Gmail Drafts for approval. No = flag only.']
+  ['chase_drafts', 'Yes', 'Yes = draft 48 hour chase emails in Gmail Drafts for approval. No = flag only.'],
+  ['approval_digest', 'Yes', 'Yes = one approval queue email to the principals (admin_emails) at 8am New York time on business days.'],
+  ['digest_when_empty', 'No', 'Yes = send the morning digest even when nothing is waiting.']
 ];
 
 function tab_(name, headers) {
@@ -1922,4 +1925,65 @@ function menuOpsSweep() {
   const o = opsSweep();
   SpreadsheetApp.getUi().alert('Sweep done.\n\nOver the DOL limit: ' + o.overdue.length + '\nChase drafts made (in Gmail Drafts, not sent): ' + o.drafted.length +
     '\nNo Waiting on set: ' + o.noOwner.length + '\nLender chases missing a Chase to email: ' + o.needEmail.length);
+}
+
+/* =====================================================================
+ * Approval queue digest: one email a business morning to the principals,
+ * sorted by the board's approval tiers so routine items clear in one pass:
+ *   Routine (batch): chase drafts in Gmail Drafts
+ *   Judgment (one by one): claims, partner messages, deals with no owner
+ *   Commitment (principal only): partner payouts
+ * Internal only. Never goes to partners, clients or lenders.
+ * ===================================================================== */
+function approvalDigest() {
+  resetRequest_();
+  const S = settings_(), now = new Date(), day = Utilities.formatDate(now, 'America/New_York', 'yyyy-MM-dd'), dow = +Utilities.formatDate(now, 'America/New_York', 'u');
+  if (!yes_(S.approval_digest) || dow > 5 || String(S.holidays || '').indexOf(day) >= 0) return null;
+  if (!onceFor_('digest_' + day, 72000)) return null; // one a day, even if the trigger fires twice
+  return withLock_(() => sendDigest_(false));
+}
+function menuApprovalDigest() {
+  resetRequest_();
+  const d = withLock_(() => sendDigest_(true));
+  SpreadsheetApp.getUi().alert(d.sent ? 'Digest sent to ' + d.to + ' (' + d.count + ' item' + (d.count === 1 ? '' : 's') + ').' : 'Nothing waiting. No email sent.');
+}
+/** Builds the digest. Returns {subject, body, count}. Pure read of the tabs plus a fresh sweep. */
+function digest_() {
+  const S = settings_(), now = new Date();
+  const sweep = opsSweep_(); memo_ = null; // sweep may have written flags and drafts: read fresh
+  const deals = records_(sheet_()).filter(r => r['Deal ID'] && !yes_(r['Test']));
+  const line = r => r['Deal ID'] + ' ' + [r['Product'], r['City'] || r['State'], short$_(r['Loan amount'])].filter(Boolean).join(', ');
+  const drafts = records_(chasesSheet_()).filter(c => c['Status'] === 'Drafted');
+  const claims = records_(claimsSheet_()).filter(c => c['Status'] === 'Pending');
+  const msgs = records_(messagesSheet_()).filter(m => m['Msg ID'] && m['From'] !== 'DOL' && !yes_(m['Read by DOL']));
+  const pays = records_(payoutsSheet_()).filter(o => o['Payout ID'] && o['Status'] === 'Payable');
+  const fresh = deals.filter(r => now - new Date(r['Received']) < 864e5);
+  const sec = [];
+  const add = (title, items) => { if (items.length) sec.push(title + ' (' + items.length + ')\n' + items.map(x => '- ' + x).join('\n')); };
+  add('OVER THE DOL LIMIT: act first', sweep.overdue.sort((a, b) => b.hours - a.hours).map(o => line(o.r) + ': ' + Math.round(o.hours * 10) / 10 + ' business hours' + (o.r['Next step'] ? '. Next: ' + o.r['Next step'] : '')));
+  add('ROUTINE, approve in one pass: chase drafts in Gmail Drafts', drafts.map(c => c['Deal ID'] + ' to ' + c['To'] + ' (waiting on ' + c['Waiting on'] + '): "' + c['Subject'] + '"'));
+  add('JUDGMENT, one by one: attribution claims', claims.map(c => (c['Partner'] || c['Rep ID']) + ': ' + c['Type'] + (c['Deal ID'] ? ' ' + c['Deal ID'] : '') + (c['Detail'] ? ', ' + String(c['Detail']).slice(0, 80) : '')));
+  const byRep = {}; msgs.forEach(m => { const k = (m['Partner'] || m['Rep ID']) + (m['Deal ID'] ? ' on ' + m['Deal ID'] : ''); byRep[k] = (byRep[k] || 0) + 1; });
+  add('JUDGMENT, one by one: unread partner messages', Object.keys(byRep).map(k => k + ': ' + byRep[k]));
+  add('JUDGMENT, one by one: open deals with no Waiting on', sweep.noOwner.map(line));
+  add('JUDGMENT, one by one: lender chases due, add a Chase to email', sweep.needEmail.map(line));
+  add('COMMITMENT, principals only: partner payouts payable', pays.map(o => (o['Partner'] || o['Rep ID']) + ' $' + Math.round(num_(o['Amount']) || 0).toLocaleString('en-US') + ' on ' + o['Deal ID'] + (/^Payout requested/.test(String(o['Admin note'] || '')) ? ' (requested)' : '')));
+  const count = sweep.overdue.length + drafts.length + claims.length + Object.keys(byRep).length + sweep.noOwner.length + sweep.needEmail.length + pays.length;
+  const open = deals.filter(r => !OPS_DONE.test(String(r['Status'] || '')));
+  const tags = {}; fresh.forEach(r => { const t = String(r['Source tag'] || '').trim() || 'untagged'; tags[t] = (tags[t] || 0) + 1; });
+  const stats = 'Pipeline: ' + open.length + ' open, ' + fresh.length + ' new in the last 24 hours' +
+    (fresh.length ? ' (' + Object.keys(tags).map(t => t + ' ' + tags[t]).join(', ') + ')' : '') + '.';
+  const date = Utilities.formatDate(now, 'America/New_York', 'EEE MMM d');
+  return {count: count, subject: 'DOL approval queue, ' + date + ': ' + (count ? count + ' item' + (count === 1 ? '' : 's') : 'nothing waiting'),
+    body: (count ? sec.join('\n\n') : 'Nothing waiting on you.') + '\n\n' + stats +
+      '\n\nChase drafts are in Gmail Drafts of the account that runs the Deal Desk script. Nothing was sent to anyone outside DOL.' +
+      '\nMaster portal: ' + ADMIN_URL + '\nCRM: ' + SpreadsheetApp.getActiveSpreadsheet().getUrl()};
+}
+function sendDigest_(force) {
+  const S = settings_(), d = digest_();
+  if (!d.count && !force && !yes_(S.digest_when_empty)) return {sent: false, count: 0};
+  if (!d.count && force) return {sent: false, count: 0};
+  const to = principals_();
+  mail_({to: to, subject: d.subject, body: d.body});
+  return {sent: true, to: to, count: d.count};
 }
