@@ -75,11 +75,13 @@ const COLUMNS = [
   // Residential (owner-occupied) deals go to our residential lending partner. "CCM: David Schley" = borrower sent to his CrossCountry application link.
   ['Routed to', 'routed', 140],
   // Test rows (email with +doltest, or name starting DOL Test): no alerts, no CCM handoff, left out of admin totals.
-  ['Test', 'test', 55]
+  ['Test', 'test', 55],
+  // Where the deal came from, from ?src= on the link (for example leo-meta, lender-decline, connector:partner). Scored on the Sources tab.
+  ['Source tag', 'src', 140]
 ];
 const REP_COLUMNS = ['Rep ID', 'Name', 'Company', 'Email', 'Phone', 'Ref code', 'Parent rep ID', 'Status', 'Key hash', 'Key issued', 'Created', 'Notes',
   'Agreement accepted', 'Agreement version', 'W-9 verified', 'ID verified', 'Bank verified', 'Docs folder',
-  'Says referred by', 'Says forwarded to', 'Rate %'];
+  'Says referred by', 'Says forwarded to', 'Rate %', 'Source tag'];
 const REP_STATUSES = ['Pending', 'Active', 'Paused'];
 // What a rep sees for each internal status. Lenders and internal notes are never sent to reps.
 // Wording follows the Referral Partner Agreement: no lender, funding or placement language toward partners.
@@ -251,7 +253,7 @@ function publicRep_(r) {
 /** Intake form and portal post here (text/plain JSON). A post with no action is a deal submission. */
 // Reads run side by side. Only actions that write take the script lock, so one partner's page load never waits behind another's.
 const READ_ACTIONS = {ping: 1, boot: 1, me: 1, pipeline: 1, referrals: 1, wallet: 1, claimables: 1, messages: 1, login_start: 1, admin_start: 1, admin_overview: 1, admin_payouts: 1};
-const BACKEND_VERSION = 'perf-6';
+const BACKEND_VERSION = 'ops-1';
 function doPost(e) {
   resetRequest_();
   let p = {};
@@ -398,6 +400,7 @@ function submit_(p) {
     if (ref) { d.referred_by = ref['Rep ID']; d.submitted_via = 'Referral link'; }
   }
   if (!d.iso_email) return {ok: false, error: 'missing required fields'};
+  d.src = cleanSrc_(p.src || d.src, p.src_type || d.src_type); delete d.src_type;
   ['dup_of', 'attr_status', 'attr_note', 'attribution', 'hold_reason', 'needs', 'docs_folder', 'tier', 'rate_pct', 'withdraw_reason', 'bp_verified', 'docs_complete', 'fee_client', 'fee_lender', 'fee_date', 'refund_date'].forEach(k => { delete d[k]; });
   const sh = sheet_();
   const hdrs = ensureHeaders_(sh);
@@ -489,7 +492,7 @@ function join_(p) {
   if (reps.some(r => String(r['Email']).toLowerCase() === email)) return {ok: true, pending: true}; // already on file; same answer, nothing leaks
   const row = {'Rep ID': nextRepId_(reps), 'Name': name, 'Company': String(p.company || '').slice(0, 80), 'Email': email,
     'Phone': String(p.phone || '').slice(0, 30), 'Ref code': newRefCode_(name, reps), 'Parent rep ID': parent['Rep ID'],
-    'Status': 'Pending', 'Created': new Date(), 'Notes': 'Joined via ' + parent['Name'] + "'s link"};
+    'Status': 'Pending', 'Created': new Date(), 'Notes': 'Joined via ' + parent['Name'] + "'s link", 'Source tag': cleanSrc_(p.src, p.src_type)};
   sh.appendRow(safeRow_(headers_(sh).map(h => row[h] !== undefined ? row[h] : '')));
   try {
     mail_({to: notifyTo_(), subject: 'New ISO signup: ' + name + ' (via ' + parent['Name'] + ')',
@@ -521,7 +524,7 @@ function signup_(p) {
   cache.put('sd_' + h, JSON.stringify(details), 3600);
   const row = {'Rep ID': nextRepId_(reps), 'Name': name, 'Company': details.company, 'Email': email,
     'Phone': details.phone, 'Ref code': newRefCode_(name, reps), 'Parent rep ID': '',
-    'Status': 'Pending', 'Created': new Date(), 'Notes': 'Signed up in the portal'};
+    'Status': 'Pending', 'Created': new Date(), 'Notes': 'Signed up in the portal', 'Source tag': cleanSrc_(p.src, p.src_type)};
   sh.appendRow(safeRow_(headers_(sh).map(h => row[h] !== undefined ? row[h] : '')));
   sendCode_(email);
   try {
@@ -732,6 +735,7 @@ function onOpen() {
     .addItem('Recalculate partner payouts', 'menuRecalcPayouts')
     .addItem('Flag possible duplicate deals', 'menuFlagDuplicates')
     .addItem('Apply approved claims', 'menuApplyClaims')
+    .addItem('Score sources (Sources tab)', 'menuScoreSources')
     .addItem('Open payout settings', 'menuSettings')
     .addSeparator()
     .addItem('Turn on status-change tracking and emails', 'installStatusTrigger')
@@ -1405,7 +1409,7 @@ function adminOverview_(who) {
       product: r['Product'] || '', purpose: r['Purpose'] || '', asset: r['Asset'] || '', address: r['Address'] || '', city: r['City'] || '', state: r['State'] || '',
       amount: num_(r['Loan amount']), value: num_(r['Value']), borrower: r['Borrower'] || '', credit: r['Credit'] || '', occupancy: r['Occupancy'] || '',
       iso: r['ISO'] || '', iso_company: r['ISO company'] || '', iso_email: r['ISO email'] || '', iso_phone: r['ISO phone'] || '',
-      rep_id: r['Rep ID'] || '', rep_name: names[r['Rep ID']] || '', submitted_via: r['Submitted via'] || '', source: r['Source'] || '',
+      rep_id: r['Rep ID'] || '', rep_name: names[r['Rep ID']] || '', submitted_via: r['Submitted via'] || '', source: r['Source'] || '', src: r['Source tag'] || '',
       attribution: r['Attribution'] || '', attr_status: r['Attribution status'] || '', attr_note: r['Attribution note'] || '',
       hold_reason: r['Hold reason'] || '', withdraw_reason: r['Withdraw reason'] || '', dup_of: r['Possible duplicate'] || '', tier: r['Tier'] || '', rate_pct: num_(r['Rate %']) || '',
       bp_verified: yes_(r['Business purpose']), docs_complete: yes_(r['Docs complete']),
@@ -1658,4 +1662,63 @@ function adminMarkRead_(who, p) {
   const repId = String(p.rep_id || '');
   if (!repId) return {ok: false, error: 'not_found'};
   return {ok: true, marked: markRead_(messagesSheet_(), repId, String(p.deal_id || '').trim().toUpperCase())};
+}
+
+/* =====================================================================
+ * Source tags. Every intake, portal and home-loan link can carry ?src=<tag>
+ * (and optional &type=<kind>, or ?src=connector,type=partner). The page keeps the
+ * tag for 60 days and sends it with each deal and signup. It lands in the
+ * "Source tag" column (Deals and Reps), and the Sources tab scores each tag.
+ * ===================================================================== */
+
+/** Lowercase tag of letters, digits and . _ - / plus ":type". "Connector, type=Partner" -> "connector:partner". */
+function cleanSrc_(src, type) {
+  const clean = v => String(v == null ? '' : v).toLowerCase().trim().replace(/[^a-z0-9._\/-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  const parts = String(src == null ? '' : src).split(/[,;&]/);
+  let tag = clean(parts[0].replace(/^src=/i, '')), kind = type;
+  parts.slice(1).forEach(x => { const m = /^\s*type\s*=\s*(.*)$/i.exec(x); if (m) kind = kind || m[1]; });
+  if (tag.indexOf(':') < 0 && /:/.test(parts[0])) { const q = parts[0].split(':'); tag = clean(q[0]); kind = kind || q[1]; }
+  kind = clean(kind);
+  return tag ? (kind ? tag + ':' + kind : tag) : '';
+}
+const SOURCES_SHEET = 'Sources';
+const SOURCE_COLUMNS = ['Source tag', 'Deals', 'Open', 'Reached lenders', 'Terms issued', 'Closed', 'Dead or withdrawn', 'Fees collected', 'Loan volume',
+  'Partners signed up', 'Partners active', 'Deals from those partners', 'First seen', 'Last seen', 'Scored'];
+const REACHED_LENDERS = {'Out to lenders': 1, 'Term sheet': 1, 'Closing': 1, 'Closed': 1};
+const TERMS_ISSUED = {'Term sheet': 1, 'Closing': 1, 'Closed': 1};
+/** Rewrites the Sources tab (a derived tab: safe to clear). Deals without a tag group by their Source column, e.g. "(none) Intake form". Test rows are left out. */
+function scoreSources_() {
+  const deals = records_(sheet_()).filter(r => r['Deal ID'] && !yes_(r['Test']));
+  const reps = records_(repsSheet_()).filter(r => r['Rep ID']);
+  const out = {}, tagOfRep = {};
+  const row = tag => out[tag] || (out[tag] = {tag: tag, deals: 0, open: 0, lenders: 0, terms: 0, closed: 0, dead: 0, fees: 0, volume: 0, signups: 0, active: 0, partnerDeals: 0, first: null, last: null});
+  const seen = (o, t) => { t = new Date(t); if (isNaN(t)) return; if (!o.first || t < o.first) o.first = t; if (!o.last || t > o.last) o.last = t; };
+  reps.forEach(r => {
+    const tag = String(r['Source tag'] || '').trim(); if (!tag) return;
+    tagOfRep[r['Rep ID']] = tag;
+    const o = row(tag); o.signups++; if (r['Status'] === 'Active') o.active++; seen(o, r['Created']);
+  });
+  deals.forEach(r => {
+    const st = String(r['Status'] || 'New'), tag = String(r['Source tag'] || '').trim() || '(none) ' + (String(r['Source'] || '').trim() || 'unknown');
+    const o = row(tag);
+    o.deals++; if (!/^(Closed|Dead|Withdrawn)$/.test(st)) o.open++;
+    if (REACHED_LENDERS[st]) o.lenders++; if (TERMS_ISSUED[st]) o.terms++; if (st === 'Closed') o.closed++; if (/^(Dead|Withdrawn)$/.test(st)) o.dead++;
+    o.fees += (num_(r['Fee collected (client)']) || 0) + (num_(r['Fee from lender']) || 0);
+    o.volume += num_(r['Loan amount']) || 0;
+    seen(o, r['Received']);
+    const via = tagOfRep[r['Rep ID']]; if (via && via !== tag) row(via).partnerDeals++; // a source that recruits partners gets credit for their deals too
+  });
+  const now = new Date();
+  const rows = Object.keys(out).map(k => out[k]).sort((a, b) => b.closed - a.closed || b.terms - a.terms || (b.deals + b.partnerDeals) - (a.deals + a.partnerDeals) || a.tag.localeCompare(b.tag))
+    .map(o => [o.tag, o.deals, o.open, o.lenders, o.terms, o.closed, o.dead, o.fees, o.volume, o.signups, o.active, o.partnerDeals, o.first || '', o.last || '', now]);
+  const sh = tab_(SOURCES_SHEET, SOURCE_COLUMNS);
+  const last = Math.max(sh.getLastRow(), 1), width = Math.max(sh.getLastColumn(), SOURCE_COLUMNS.length);
+  sh.getRange(1, 1, last, width).clearContent();
+  sh.getRange(1, 1, 1, SOURCE_COLUMNS.length).setValues([SOURCE_COLUMNS]).setFontWeight('bold').setFontColor('#E8C97A').setBackground('#121215');
+  if (rows.length) sh.getRange(2, 1, rows.length, SOURCE_COLUMNS.length).setValues(rows.map(r => safeRow_(r)));
+  return rows.length;
+}
+function menuScoreSources() {
+  const n = scoreSources_();
+  SpreadsheetApp.getUi().alert(n + ' source(s) scored on the Sources tab. Add ?src=<tag> to any link you hand out (for example ?src=leo-meta) so its deals and signups land here.');
 }

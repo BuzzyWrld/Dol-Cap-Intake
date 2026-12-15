@@ -885,7 +885,7 @@ JSON with the field names works too.'></textarea>
     let ok = false, applyUrl = '';
     try {
       // text/plain avoids a CORS preflight, which Apps Script can't answer
-      const send = who => fetch(CONFIG.endpoint, {method:'POST', body: JSON.stringify({ deal:d, deal_sheet:text, website: form.elements.website.value, ...who })});
+      const send = who => fetch(CONFIG.endpoint, {method:'POST', body: JSON.stringify({ deal:d, deal_sheet:text, website: form.elements.website.value, src: window.DOL_SRC || '', ...who })});
       let r = await send(repKey ? {key: repKey} : refCode ? {ref: refCode} : {});
       let j = await r.json().catch(() => ({}));
       if (j.error === 'invalid_key') { r = await send({}); j = await r.json().catch(() => ({})); } // expired portal session: still deliver the deal
@@ -1093,7 +1093,7 @@ JSON with the field names works too.'></textarea>
   });
 
   // URL prefill
-  const qp = Object.fromEntries(new URLSearchParams(location.search)); delete qp.mode; delete qp.embed; delete qp.ref;
+  const qp = Object.fromEntries(new URLSearchParams(location.search)); delete qp.mode; delete qp.embed; delete qp.ref; delete qp.src; delete qp.type; Object.keys(qp).forEach(k => { if (/^utm_/.test(k)) delete qp[k]; });
   if (qp.docs_ready) qp.docs_ready = qp.docs_ready.split(',');
   if (Object.keys(qp).length) fill(qp);
 
