@@ -446,6 +446,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
     if (d.dup_of) tags.push(el('span', {class: 'tag', text: 'Duplicate?'}));
     if (!d.rep_id) tags.push(el('span', {class: 'tag b', text: d.attr_status || 'No partner yet'}));
     if (d.occupancy === 'Owner-occupied') tags.push(el('span', {class: 'tag w', text: 'Owner-occupied'}));
+    if (d.routed) tags.push(el('span', {class: 'tag b', text: 'Sent to CCM'}));
     if (/^(MCA|Business Capital)$/.test(d.product)) tags.push(el('span', {class: 'tag', text: d.product}));
     const head = el('button', {class: 'ih', 'aria-expanded': isOpen ? 'true' : 'false', onclick: () => { openId = isOpen ? '' : d.id; render(); }},
       el('span', {class: 'id', text: d.id}),
@@ -485,6 +486,8 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
       field('What we need from the partner (one per line, they see this)', ta('needs', d.needs, 'Bank statements\nPayoff letter')),
       field('Update the partner sees', ta('rep_update', d.rep_update, 'One line, plain words')),
       el('div', {class: 'f2'}, field('Lender (internal)', inp('lender', d.lender)), field('Hold reason', inp('hold_reason', d.hold_reason))),
+      el('div', {class: 'f2'}, field('Residential route', sel('routed', d.routed || '', [['', 'Not routed'], ['CCM: David Schley', 'Sent to CCM (David Schley)']])),
+        data.ccm_url ? field('Borrower application', el('button', {class: 'btn line sm', type: 'button', text: 'Copy CCM link', onclick: () => navigator.clipboard.writeText(data.ccm_url).then(() => toast('CCM link copied'))})) : el('span')),
       el('h3', {text: 'PARTNER AND PAY'}),
       el('div', {class: 'f2'}, field('Partner', sel('rep_id', d.rep_id, repOpts)), field('Rate for this deal', (() => { const pr = (data.reps.find(x => x.rep_id === d.rep_id) || {}).rate; const rs = rateSlider(d.rate_pct, null, pr ? 'Partner rate ' + pr + '%' : null); f.rate_pct = rs.input; return rs.node; })())),
       el('div', {class: 'f2'}, field('Fee collected from client', inp('fee_client', d.fee_client)), field('Fee from lender', inp('fee_lender', d.fee_lender))),
