@@ -20,7 +20,9 @@
 <meta name="referrer" content="no-referrer">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
   --bg:#07070b; --bg2:#0b0b11; --panel:#0f0f16; --raise:#14141d; --line:#1d1d27; --line2:#2a2a36;
@@ -585,7 +587,8 @@ details.terms summary{justify-content:center}
     btn.disabled = true;
     try {
       if (!step2) {
-        await api({action: 'login_start', email});
+        // The answer is the same whether or not the email is on file, so show the code box right away and send in the background.
+        api({action: 'login_start', email}).catch(() => { err.textContent = "Couldn't reach DOL. Tap Sign In again in a moment."; err.className = 'err'; err.hidden = false; });
         f.code.hidden = false; btn.textContent = 'Sign In'; f.code.focus();
         err.textContent = 'Check your email for a 6-digit code.'; err.className = 'err info'; err.hidden = false;
       } else {
@@ -612,24 +615,49 @@ details.terms summary{justify-content:center}
   const pctText = () => { const [a, b] = rateRange(); return a === b ? a + '%' : a + ' to ' + b + '%'; };
   const VIEWS = ['submit', 'deals', 'wallet', 'network', 'profile'];
 
-  async function boot() {
-    showGate('gLoading');
-    let j;
-    try { j = await api({action: 'me', key}); } catch (_) { j = {ok: false, error: 'network'}; }
-    if (!j.ok) {
-      if (j.error === 'invalid_key') { store.del('dol_rep_key'); store.del('dol_rep'); $('#gLockedMsg').textContent = 'That link has expired. Sign in with your email.'; }
-      else { $('#gLockedMsg').textContent = "Couldn't reach the desk. Check your connection."; $('#gRetry').hidden = false; }
-      showGate('gLocked'); return;
-    }
-    me = j.rep; T = j.terms || {};
+  // Fast start: paint the last saved view instantly, then refresh everything in ONE request ('boot').
+  const BOOT = 'dol_boot';
+  let shown = false;
+  function readBoot() { try { const c = JSON.parse(store.get(BOOT) || 'null'); return c && c.k === key.slice(-12) ? c.d : null; } catch (_) { return null; } }
+  function show(d) {
+    me = Object.assign(me || {}, d.rep); T = d.terms || T || {};
     store.set('dol_rep', JSON.stringify(me));
     $('#av').textContent = (me.name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
-    $('#gate').hidden = true; $('#app').hidden = false;
-    $('#form').src = 'index.html?embed=1';
-    renderProfile();
-    loadPipeline(); loadRefs(); loadWallet(true); loadOlder(); renderConn();
-    $('#fab').hidden = false; loadMsgs();
-    const h = location.hash.slice(1); if (VIEWS.includes(h)) view(h); else if (h === 'messages') openChat('');
+    if (!shown) {
+      shown = true;
+      $('#gate').hidden = true; $('#app').hidden = false;
+      $('#form').src = 'index.html?embed=1';
+      $('#fab').hidden = false;
+      const h = location.hash.slice(1); if (VIEWS.includes(h)) view(h); else if (h === 'messages') openChat('');
+    }
+    renderProfile(); renderConn();
+  }
+  function fill(d) {
+    show(d);
+    if (d.pipeline) loadPipeline(d.pipeline);
+    if (d.referrals) loadRefs(d.referrals);
+    if (d.wallet) loadWallet(true, d.wallet);
+    if (d.claimables) loadOlder(d.claimables);
+    if (d.messages) loadMsgs(d.messages);
+  }
+  async function boot() {
+    const cached = readBoot();
+    if (cached) fill(cached); else showGate('gLoading');
+    let j;
+    try { j = await api({action: 'boot', key}); } catch (_) { j = {ok: false, error: 'network'}; }
+    if (j.ok) { fill(j); store.set(BOOT, JSON.stringify({k: key.slice(-12), d: j})); return; }
+    if (j.error === 'unknown_action') return bootLegacy(); // backend not updated yet
+    if (j.error === 'invalid_key') { store.del('dol_rep_key'); store.del('dol_rep'); store.del(BOOT); $('#gLockedMsg').textContent = 'That link has expired. Sign in with your email.'; showGate('gLocked'); return; }
+    if (shown) { toast("Couldn't refresh. Showing your last saved view."); return; }
+    $('#gLockedMsg').textContent = "Couldn't reach the desk. Check your connection."; $('#gRetry').hidden = false;
+    showGate('gLocked');
+  }
+  async function bootLegacy() {
+    let j;
+    try { j = await api({action: 'me', key}); } catch (_) { j = {ok: false, error: 'network'}; }
+    if (!j.ok) { if (!shown) { $('#gLockedMsg').textContent = "Couldn't reach the desk. Check your connection."; $('#gRetry').hidden = false; showGate('gLocked'); } return; }
+    show(j);
+    loadPipeline(); loadRefs(); loadWallet(true); loadOlder(); loadMsgs();
   }
   $('#gRetry').addEventListener('click', boot);
 
@@ -639,7 +667,7 @@ details.terms summary{justify-content:center}
     $$('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v && !b.classList.contains('me')));
     VIEWS.forEach(x => $('#v-' + x).hidden = x !== v);
     if (v === 'deals' && !pipe) loadPipeline();
-    if (v === 'wallet') loadWallet();
+    if (v === 'wallet' && Date.now() - walAt > 60000) loadWallet(); // boot just loaded it: no second trip
     if (!location.hash || VIEWS.includes(location.hash.slice(1))) history.replaceState(null, '', '#' + v);
     window.scrollTo(0, 0);
   }
@@ -655,9 +683,10 @@ details.terms summary{justify-content:center}
   });
 
   // ---- deals
-  async function loadPipeline() {
-    if (!pipe) $('#mine').innerHTML = '<div class="spin"></div>';
-    try { pipe = await api({action: 'pipeline', key}); } catch (_) { pipe = {ok: false}; }
+  async function loadPipeline(pre) {
+    if (!pipe && !pre) $('#mine').innerHTML = '<div class="spin"></div>';
+    if (pre) pipe = Object.assign({ok: true}, pre);
+    else { try { pipe = await api({action: 'pipeline', key}); } catch (_) { pipe = {ok: false}; } }
     if (!pipe.ok) { $('#mine').innerHTML = '<div class="empty"><b>Couldn\'t Load.</b>Try again in a moment.</div>'; pipe = null; return; }
     renderPipeline();
   }
@@ -755,8 +784,8 @@ details.terms summary{justify-content:center}
   let msgs = [], local = [], chatTimer = null;
   const SEEN = 'dol_msg_seen';
   const fmtTime = s => { const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}); };
-  async function loadMsgs() {
-    let j; try { j = await api({action: 'messages', key}); } catch (_) { j = {ok: false}; }
+  async function loadMsgs(pre) {
+    let j; if (pre) j = Object.assign({ok: true}, pre); else { try { j = await api({action: 'messages', key}); } catch (_) { j = {ok: false}; } }
     if (!j.ok) return;
     msgs = j.messages || [];
     const lastDol = msgs.filter(m => m.from === 'DOL').map(m => m.t).sort().pop() || '';
@@ -826,9 +855,12 @@ details.terms summary{justify-content:center}
   });
 
   // ---- wallet
-  async function loadWallet(quiet) {
+  let walAt = 0;
+  async function loadWallet(quiet, pre) {
     if (!wal && !quiet) $('#wRows').innerHTML = '<div class="spin"></div>';
-    try { wal = await api({action: 'wallet', key}); } catch (_) { wal = {ok: false}; }
+    if (pre) wal = Object.assign({ok: true}, pre);
+    else { try { wal = await api({action: 'wallet', key}); } catch (_) { wal = {ok: false}; } }
+    if (wal.ok) walAt = Date.now();
     if (!wal.ok) { if (!quiet) $('#wRows').innerHTML = '<div class="empty"><b>Couldn\'t Load.</b>Try again in a moment.</div>'; wal = null; return; }
     me = Object.assign(me, wal.rep || {}); renderProfile(); renderWallet();
   }
@@ -871,8 +903,9 @@ details.terms summary{justify-content:center}
   // ---- network
   // ---- deals sent before the portal
   let older = null;
-  async function loadOlder() {
-    try { older = await api({action: 'claimables', key}); } catch (_) { older = null; }
+  async function loadOlder(pre) {
+    if (pre) older = Object.assign({ok: true}, pre);
+    else { try { older = await api({action: 'claimables', key}); } catch (_) { older = null; } }
     renderOlder();
   }
   function renderOlder() {
@@ -899,8 +932,9 @@ details.terms summary{justify-content:center}
   });
   function renderConn() { const f = $('#connForm'); f.referred_by.value = me.says_referred_by || ''; f.forwarded_to.value = me.says_forwarded_to || ''; alert('network', !me.says_referred_by); }
 
-  async function loadRefs() {
-    try { refs = await api({action: 'referrals', key}); } catch (_) { refs = {ok: false}; }
+  async function loadRefs(pre) {
+    if (pre) refs = Object.assign({ok: true}, pre);
+    else { try { refs = await api({action: 'referrals', key}); } catch (_) { refs = {ok: false}; } }
     if (!refs.ok) return;
     $('#joinUrl').textContent = refs.join_url; $('#dealUrl').textContent = refs.deal_url;
     const invite = `${me.name.split(' ')[0]} here. I refer clients to DOL Capital Solutions and track every one in their partner portal. Get yours: ${refs.join_url}\n\nI am an independent referral partner and not an employee or agent of DOL Capital Solutions. DOL Capital provides consulting and advisory services and does not execute transactions or arrange/solicit investments.`;
@@ -980,7 +1014,7 @@ details.terms summary{justify-content:center}
     if (await sendFile(inp.files[0], {kind: inp.dataset.kind})) { const c = inp.closest('.chk'); c.querySelector('div span').textContent = 'Uploaded. DOL will verify.'; inp.closest('label').remove(); }
   });
 
-  $('#signout').addEventListener('click', async () => { try { await api({action: 'signout', key}); } catch (_) {} store.del('dol_rep_key'); store.del('dol_rep'); location.replace(location.pathname); });
+  $('#signout').addEventListener('click', async () => { try { await api({action: 'signout', key}); } catch (_) {} store.del('dol_rep_key'); store.del('dol_rep'); store.del('dol_boot'); location.replace(location.pathname); });
 
   boot();
 })();

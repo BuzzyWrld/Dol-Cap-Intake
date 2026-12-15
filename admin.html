@@ -12,7 +12,9 @@
 <meta name="referrer" content="no-referrer">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
   --bg:#07070b; --bg2:#0b0b11; --panel:#0f0f16; --raise:#14141d; --line:#1d1d27; --line2:#2a2a36;
@@ -342,16 +344,22 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
   };
   function signOut(expired) {
     if (!expired && key) api({action: 'admin_signout', key}).catch(() => {});
-    key = ''; localStorage.removeItem(KEY); data = null; showGate(expired ? 'Signed out. Sign in again.' : '');
+    key = ''; localStorage.removeItem(KEY); localStorage.removeItem(SNAP); data = null; showGate(expired ? 'Signed out. Sign in again.' : '');
   }
   $('#out').onclick = () => signOut(false);
 
   /* ---------- data ---------- */
+  // Fast start: show the last saved overview at once, then refresh it.
+  const SNAP = 'dol_admin_snap';
+  function loadSnap() {
+    try { const c = JSON.parse(localStorage.getItem(SNAP) || 'null'); if (c && c.k === key.slice(-12) && c.d && c.d.ok) { data = c.d; $('#who').textContent = data.me; badges(); render(); } } catch (_) {}
+  }
   async function load(quiet) {
     try {
       const r = await call('admin_overview');
       if (!r.ok) { toast('Could not load: ' + (r.error || 'error'), true); return; }
       data = r; $('#who').textContent = r.me; badges(); render();
+      try { localStorage.setItem(SNAP, JSON.stringify({k: key.slice(-12), d: r})); } catch (_) {}
     } catch (e) { if (e.message !== 'signed_out' && !quiet) toast('Could not reach the server.', true); }
   }
   function badges() {
@@ -655,7 +663,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
 
   /* ---------- start ---------- */
   function start() {
-    $('#gate').hidden = true; $('#app').hidden = false; route(); load();
+    $('#gate').hidden = true; $('#app').hidden = false; route(); loadSnap(); load();
     clearInterval(start.t); start.t = setInterval(() => { if (!document.hidden && view === 'today') load(true); }, 120000);
   }
   if (key) start(); else showGate('');
