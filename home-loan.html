@@ -137,8 +137,9 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
     let j = {};
     try { const r = await fetch(ENDPOINT, {method: 'POST', body: JSON.stringify({form: 'home_loan', ref, deal, website: f.website.value})}); j = await r.json(); } catch (_) {}
     go.disabled = false; go.textContent = 'Continue';
-    if (!j.ok || !/^https:\/\/app\.crosscountrymortgage\.com\//.test(String(j.apply_url || ''))) { err.textContent = "Couldn't send. Try again in a moment."; err.hidden = false; return; }
-    $('#apply').href = j.apply_url; $('#ref').textContent = 'Reference ' + j.deal_id;
+    if (!j.ok) { err.textContent = "Couldn't send. Try again in a moment."; err.hidden = false; return; }
+    const CCM = 'https://app.crosscountrymortgage.com/#/signup?referrerId=david.schley%40ccm.com';
+    $('#apply').href = /^https:\/\/app\.crosscountrymortgage\.com\//.test(String(j.apply_url || '')) ? j.apply_url : CCM; $('#ref').textContent = 'Reference ' + j.deal_id;
     $('#ask').hidden = true; $('#done').hidden = false; window.scrollTo(0, 0);
   });
 })();
