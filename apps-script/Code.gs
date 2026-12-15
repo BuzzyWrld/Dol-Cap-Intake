@@ -93,7 +93,10 @@ const COLUMNS = [
   // Deal ops: who the deal is waiting on (Client, Lender, DOL, ISO) and since when. The hourly sweep fills Ops flag:
   // DOL over 4 business hours is flagged and emailed to the principals once; Client, Lender and ISO get a chase DRAFT every 48 hours.
   // Chase to = the email a chase draft goes to (blank: the ISO email for Client and ISO waits; Lender waits need it filled).
-  ['Waiting on', 'waiting_on', 90], ['Waiting since', 'waiting_since', 110], ['Chase to', 'chase_to', 170], ['Last chase', 'last_chase', 110], ['Ops flag', 'ops_flag', 240]
+  ['Waiting on', 'waiting_on', 90], ['Waiting since', 'waiting_since', 110], ['Chase to', 'chase_to', 170], ['Last chase', 'last_chase', 110], ['Ops flag', 'ops_flag', 240],
+  // Triage: basic checks run on every new deal. Flags only, a deal is never blocked. Title / contract name = owner on the vesting deed (refi)
+  // or buyer on the purchase contract; fill it when you have it and the borrower match is checked.
+  ['Title / contract name', 'title_name', 170], ['Triage flags', 'triage', 320]
 ];
 const REP_COLUMNS = ['Rep ID', 'Name', 'Company', 'Email', 'Phone', 'Ref code', 'Parent rep ID', 'Status', 'Key hash', 'Key issued', 'Created', 'Notes',
   'Agreement accepted', 'Agreement version', 'W-9 verified', 'ID verified', 'Bank verified', 'Docs folder',
@@ -269,7 +272,7 @@ function publicRep_(r) {
 /** Intake form and portal post here (text/plain JSON). A post with no action is a deal submission. */
 // Reads run side by side. Only actions that write take the script lock, so one partner's page load never waits behind another's.
 const READ_ACTIONS = {ping: 1, boot: 1, me: 1, pipeline: 1, referrals: 1, wallet: 1, claimables: 1, messages: 1, login_start: 1, admin_start: 1, admin_overview: 1, admin_payouts: 1};
-const BACKEND_VERSION = 'ops-3';
+const BACKEND_VERSION = 'ops-4';
 function doPost(e) {
   resetRequest_();
   let p = {};
@@ -419,7 +422,7 @@ function submit_(p) {
   if (!d.iso_email) return {ok: false, error: 'missing required fields'};
   d.src = cleanSrc_(p.src || d.src, p.src_type || d.src_type); delete d.src_type;
   ['dup_of', 'attr_status', 'attr_note', 'attribution', 'hold_reason', 'needs', 'docs_folder', 'tier', 'rate_pct', 'withdraw_reason', 'bp_verified', 'docs_complete', 'fee_client', 'fee_lender', 'fee_date', 'refund_date',
-    'waiting_on', 'waiting_since', 'chase_to', 'last_chase', 'ops_flag'].forEach(k => { delete d[k]; });
+    'waiting_on', 'waiting_since', 'chase_to', 'last_chase', 'ops_flag', 'title_name', 'triage'].forEach(k => { delete d[k]; });
   const sh = sheet_();
   const hdrs = ensureHeaders_(sh);
   d.attribution = attribution_(d, existing);
@@ -433,11 +436,12 @@ function submit_(p) {
     d.next_step = 'Borrower applies at the CCM link (URLA). Confirm with David that it came in.';
   }
   if (!test && !d.routed) { d.waiting_on = 'DOL'; d.waiting_since = d.received; } // a new deal waits on DOL until someone reviews it
+  if (!test) { try { d.triage = triageOf_(recordOf_(d, hdrs), existing, true).join('\n'); } catch (err) { console.error(err); } }
   sh.appendRow(toRow_(d, hdrs));
   try { CacheService.getScriptCache().removeAll([OVERVIEW_CACHE, PAYOUTS_FRESH]); } catch (_) {} // settings did not change: keep them cached
   const row = sh.getLastRow();
   logEvent_(d.deal_id, 'Received', d.submitted_via === 'Portal' ? 'Submitted in the portal' : 'Submitted on the deal form');
-  let who = '\nAttribution: ' + d.attribution;
+  let who = '\nAttribution: ' + d.attribution + (d.triage ? '\nTriage (flags only, not blocked):\n- ' + d.triage.split('\n').join('\n- ') : '');
   if (d.rep_id) who += '\nPortal rep: ' + d.rep_id + (d.parent_rep_id ? ' (brought on by ' + d.parent_rep_id + ')' : '');
   else if (d.referred_by) who += '\nReferred by: ' + d.referred_by;
   if (!test) try {
@@ -757,6 +761,7 @@ function onOpen() {
     .addItem('Score sources (Sources tab)', 'menuScoreSources')
     .addItem('Run deal ops sweep now', 'menuOpsSweep')
     .addItem('Send approval digest now', 'menuApprovalDigest')
+    .addItem('Run triage checks on open deals', 'menuTriage')
     .addItem('Open payout settings', 'menuSettings')
     .addSeparator()
     .addItem('Turn on status-change tracking and emails', 'installStatusTrigger')
@@ -859,6 +864,7 @@ function onDealEdit_(e, sh) {
     const su = h.indexOf('Status updated') + 1;
     if (su) sh.getRange(e.range.getRow(), su, e.range.getNumRows(), 1).setValue(new Date());
   }
+  if (['Title / contract name', 'Borrower', 'Address', 'City', 'Purpose'].some(hit) && e.range.getNumRows() === 1) retriageRow_(sh, e.range.getRow());
   if (hit('Waiting on')) { // a new owner restarts the clock and the chase cycle
     const r0 = e.range.getRow(), nr = e.range.getNumRows();
     [['Waiting since', new Date()], ['Last chase', ''], ['Ops flag', '']].forEach(([name, v]) => { const c = h.indexOf(name) + 1; if (c) sh.getRange(r0, c, nr, 1).setValue(v); });
@@ -1359,7 +1365,7 @@ const ADMIN_LOG_SHEET = 'Admin log';
 const ADMIN_DEAL_FIELDS = {status: 'Status', next_step: 'Next step', needs: 'Needs', rep_update: 'Rep update', hold_reason: 'Hold reason',
   lender: 'Lender', tier: 'Tier', rate_pct: 'Rate %', bp_verified: 'Business purpose', docs_complete: 'Docs complete',
   fee_client: 'Fee collected (client)', fee_lender: 'Fee from lender', fee_date: 'Fee collected date', refund_date: 'Client refund date',
-  attr_status: 'Attribution status', attr_note: 'Attribution note', rep_id: 'Rep ID', routed: 'Routed to', waiting_on: 'Waiting on', chase_to: 'Chase to'};
+  attr_status: 'Attribution status', attr_note: 'Attribution note', rep_id: 'Rep ID', routed: 'Routed to', waiting_on: 'Waiting on', chase_to: 'Chase to', title_name: 'Title / contract name'};
 const ADMIN_DATE_FIELDS = {fee_date: 1, refund_date: 1};
 const ADMIN_YES_FIELDS = {bp_verified: 1, docs_complete: 1};
 
@@ -1452,7 +1458,8 @@ function adminOverview_(who) {
       notes: String(r['Notes'] || '').slice(0, 1500), docs_link: r['Docs link'] || '', docs_folder: r['Docs folder'] || '',
       uploads: ups[r['Deal ID']] || [], pay_gate: gate_(r), routed: String(r['Routed to'] || ''), test: yes_(r['Test']),
       waiting_on: waitingOn_(r), waiting_since: iso_(waitingSince_(r)), waiting_biz_hours: open && waitingOn_(r) === 'DOL' ? Math.round(bizHours_(waitingSince_(r), new Date(now), S) * 10) / 10 : null,
-      chase_to: r['Chase to'] || '', last_chase: iso_(r['Last chase']), ops_flag: String(r['Ops flag'] || '')};
+      chase_to: r['Chase to'] || '', last_chase: iso_(r['Last chase']), ops_flag: String(r['Ops flag'] || ''),
+      title_name: r['Title / contract name'] || '', triage: String(r['Triage flags'] || '')};
   }).sort((x, y) => String(y.received).localeCompare(String(x.received)));
   const repOut = reps.map(r => ({rep_id: r['Rep ID'], name: r['Name'] || '', company: r['Company'] || '', email: r['Email'] || '', phone: r['Phone'] || '',
     status: r['Status'] || '', parent: r['Parent rep ID'] || '', parent_name: names[r['Parent rep ID']] || '', created: iso_(r['Created']),
@@ -1521,6 +1528,7 @@ function adminUpdateDeal_(who, p) {
   if (['Fee collected (client)', 'Fee from lender', 'Fee collected date', 'Client refund date', 'Tier', 'Rate %', 'Business purpose', 'Docs complete', 'Hold reason', 'Rep ID', 'Attribution status'].some(c => c in upd)) {
     try { recalcPayouts_(); } catch (err) { console.error(err); }
   }
+  if ('Title / contract name' in upd) retriageRow_(sh, row._row);
   adminLog_(who, 'Deal edit', id, changed.join('\n'));
   return {ok: true, changed: changed.length};
 }
@@ -1967,8 +1975,10 @@ function digest_() {
   add('JUDGMENT, one by one: unread partner messages', Object.keys(byRep).map(k => k + ': ' + byRep[k]));
   add('JUDGMENT, one by one: open deals with no Waiting on', sweep.noOwner.map(line));
   add('JUDGMENT, one by one: lender chases due, add a Chase to email', sweep.needEmail.map(line));
+  const flagged = fresh.filter(r => String(r['Triage flags'] || '').trim());
+  add('JUDGMENT, one by one: triage flags on new deals', flagged.map(r => line(r) + ': ' + String(r['Triage flags']).split('\n').map(x => x.replace(/: https?:\/\/\S+$/, '')).join('; ')));
   add('COMMITMENT, principals only: partner payouts payable', pays.map(o => (o['Partner'] || o['Rep ID']) + ' $' + Math.round(num_(o['Amount']) || 0).toLocaleString('en-US') + ' on ' + o['Deal ID'] + (/^Payout requested/.test(String(o['Admin note'] || '')) ? ' (requested)' : '')));
-  const count = sweep.overdue.length + drafts.length + claims.length + Object.keys(byRep).length + sweep.noOwner.length + sweep.needEmail.length + pays.length;
+  const count = sweep.overdue.length + drafts.length + claims.length + Object.keys(byRep).length + sweep.noOwner.length + sweep.needEmail.length + flagged.length + pays.length;
   const open = deals.filter(r => !OPS_DONE.test(String(r['Status'] || '')));
   const tags = {}; fresh.forEach(r => { const t = String(r['Source tag'] || '').trim() || 'untagged'; tags[t] = (tags[t] || 0) + 1; });
   const stats = 'Pipeline: ' + open.length + ' open, ' + fresh.length + ' new in the last 24 hours' +
@@ -1986,4 +1996,90 @@ function sendDigest_(force) {
   const to = principals_();
   mail_({to: to, subject: d.subject, body: d.body});
   return {sent: true, to: to, count: d.count};
+}
+
+/* =====================================================================
+ * Triage checks (board: "basic checks", flagged, never blocked).
+ *   1. Entity borrower: good standing. With Script property OPENCORPORATES_API_TOKEN set,
+ *      the entity's status is looked up on OpenCorporates; otherwise a search link is left to check.
+ *   2. Borrower matches the title (refinance) or the purchase contract (purchase), using
+ *      the "Title / contract name" column once someone fills it.
+ *   3. Repeat address: the same property seen on any earlier row, any status, any date.
+ * Results go to "Triage flags", the new-deal alert email and the morning digest.
+ * ===================================================================== */
+const ENTITY_RX = /\b(l\.?l\.?c|inc|incorporated|corp|corporation|l\.?p|l\.?l\.?p|ltd|limited|trust|company|holdings|partners|pllc)\b\.?/i;
+const RE_PRODUCTS = /^(Bridge|DSCR|Construction|Fix|Commercial|Multifamily|Const-to-Perm|Other)/;
+/** A form payload as a header-keyed record, the shape triage and the sweep read. */
+function recordOf_(d, hdrs) { const row = toRow_(d, hdrs), o = {}; hdrs.forEach((h, i) => { o[h] = row[i]; }); return o; }
+/** Entity name for a borrower like "Jane Doe (Oak Holdings LLC)" -> "Oak Holdings LLC". */
+function entityName_(b) {
+  b = String(b || '').trim(); if (!ENTITY_RX.test(b)) return '';
+  const paren = /\(([^)]+)\)/.exec(b); if (paren && ENTITY_RX.test(paren[1])) return paren[1].trim();
+  return b.replace(/^.*?\b(?:of|for|via)\s+/i, '').trim();
+}
+function sameName_(a, b) { a = norm_(a); b = norm_(b); return !!a && !!b && (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0); }
+/** OpenCorporates lookup, only when the token is set. Returns a flag line or '' (no answer: fall back to the link). */
+function entityLookup_(name, state) {
+  const token = PropertiesService.getScriptProperties().getProperty('OPENCORPORATES_API_TOKEN');
+  if (!token || !budget_('oc_lookup', 200)) return '';
+  try {
+    const url = 'https://api.opencorporates.com/v0.4/companies/search?q=' + encodeURIComponent(name) + '&country_code=us&per_page=10&api_token=' + encodeURIComponent(token);
+    const res = UrlFetchApp.fetch(url, {muteHttpExceptions: true});
+    if (res.getResponseCode() !== 200) return '';
+    const hits = ((JSON.parse(res.getContentText()).results || {}).companies || []).map(x => x.company || {}).filter(c => norm_(c.name) === norm_(name));
+    if (!hits.length) return 'Entity: ' + name + ' not found on OpenCorporates. Check the state register before term sheet.';
+    const st = String(state || '').toLowerCase(), pick = hits.filter(c => String(c.jurisdiction_code) === 'us_' + st)[0] || hits[0];
+    const where = String(pick.jurisdiction_code || '').replace(/^us_/, '').toUpperCase();
+    if (pick.inactive || /dissolv|inactive|revoked|forfeit|cancel|delinquent|withdrawn/i.test(String(pick.current_status || '')))
+      return 'Entity: ' + name + ' shows ' + (pick.current_status || 'inactive') + ' in ' + where + '. Not in good standing until the state says so.';
+    return 'Entity: ' + name + ' shows ' + (pick.current_status || 'active') + ' in ' + where + ' (OpenCorporates). Confirm with the state before closing.';
+  } catch (err) { console.error(err); return ''; }
+}
+/** The triage flags for one deal record. rows = the other deals (for repeat address). */
+function triageOf_(r, rows, lookup) {
+  const out = [], prod = String(r['Product'] || ''), purpose = String(r['Purpose'] || ''), borrower = String(r['Borrower'] || '').trim();
+  if (!RE_PRODUCTS.test(prod)) return out; // business capital, MCA and home loans are outside these checks
+  // 1. Good standing
+  const entity = entityName_(borrower);
+  if (entity) {
+    const prev = String(r['Triage flags'] || '').split('\n').filter(x => x.indexOf('Entity: ' + entity) === 0 && x.indexOf('opencorporates.com/companies?') < 0)[0];
+    out.push((lookup && entityLookup_(entity, r['State'])) || prev ||
+      'Entity: check ' + entity + ' is in good standing: https://opencorporates.com/companies?q=' + encodeURIComponent(entity) + '&jurisdiction_code=us_' + String(r['State'] || '').toLowerCase().slice(0, 2));
+  }
+  // 2. Borrower on title (refi) or contract (purchase)
+  const title = String(r['Title / contract name'] || '').trim(), refi = /refi/i.test(purpose), buy = /purchase/i.test(purpose);
+  if (title && borrower) { if (!sameName_(title, borrower) && !(entity && sameName_(title, entity))) out.push('Title mismatch: borrower "' + borrower + '" vs title or contract "' + title + '".'); }
+  else if (borrower && refi) out.push('Refi: confirm ' + borrower + ' is on title (vesting deed), then fill Title / contract name.');
+  else if (borrower && buy) out.push('Purchase: confirm ' + borrower + ' is the buyer on the contract, then fill Title / contract name.');
+  // 3. Repeat address (any status, any date)
+  const k = addrKey_(r['Address'], r['City']), c = norm_(r['City']);
+  if (k) {
+    const seen = rows.filter(x => x['Deal ID'] && x['Deal ID'] !== r['Deal ID'] && !yes_(x['Test']) && addrKey_(x['Address'], x['City']) === k && (!c || !norm_(x['City']) || norm_(x['City']) === c))
+      .sort((a, b) => new Date(a['Received']) - new Date(b['Received'])).slice(0, 3);
+    if (seen.length) out.push('Repeat address: seen on ' + seen.map(x => x['Deal ID'] + ' (' + (x['Status'] || 'New') + ', ' + month_(x['Received']) + (sameName_(x['Borrower'], borrower) ? '' : ', different borrower') + ')').join(', ') + '.');
+  }
+  return out;
+}
+/** Recompute one row's flags after a hand or portal edit (no outside lookup). */
+function retriageRow_(sh, row) {
+  memo_ = null;
+  const rows = records_(sh), r = rows.filter(x => x._row === row)[0];
+  if (!r || !r['Deal ID'] || yes_(r['Test'])) return;
+  const c = headers_(sh).indexOf('Triage flags') + 1, v = triageOf_(r, rows, false).join('\n');
+  if (c && v !== String(r['Triage flags'] || '')) sh.getRange(row, c).setValue(safe_(v));
+}
+/** Menu: flags for every open deal (fills older rows too). Never changes Status. */
+function menuTriage() {
+  resetRequest_();
+  const n = withLock_(() => {
+    const sh = sheet_(); ensureHeaders_(sh);
+    const rows = records_(sh), c = headers_(sh).indexOf('Triage flags') + 1; let k = 0;
+    rows.forEach(r => {
+      if (!r['Deal ID'] || yes_(r['Test']) || OPS_DONE.test(String(r['Status'] || ''))) return;
+      const v = triageOf_(r, rows, true).join('\n');
+      if (v !== String(r['Triage flags'] || '')) { sh.getRange(r._row, c).setValue(safe_(v)); k++; }
+    });
+    bustOverview_(); return k;
+  });
+  SpreadsheetApp.getUi().alert('Triage checked every open deal. ' + n + ' row(s) updated in "Triage flags". Flags only: no status was changed.');
 }

@@ -164,4 +164,48 @@ t('digest skips weekends, holidays and empty mornings', () => {
   g.ctx.ensureOpsTriggers_(); assert.strictEqual(g.triggers.filter(x => x.fn === 'approvalDigest').length, 1);
 });
 
+/* ---------- triage ---------- */
+t('triage flags entity, title and repeat address on submit, and never blocks', () => {
+  const g = load({quiet: true, now: ET('2026-12-14T10:00:00').toISOString()});
+  g.ctx.submit_({deal: deal({purpose: 'refinance', property_address: '7 Oak Avenue'})}); g.fresh();
+  const d = g.ss.tab('Deals'), h = d[0]; d[1][h.indexOf('Status')] = 'Dead';
+  g.setNow(ET('2026-12-15T10:00:00'));
+  const r = g.ctx.submit_({deal: deal({purpose: 'refinance', property_address: '7 Oak Ave', borrower_name: 'Jane Roe (Maple Street LLC)'})}); g.fresh();
+  assert.ok(r.ok);
+  const row = g.ss.rows('Deals')[1], flags = String(row['Triage flags']).split('\n');
+  assert.strictEqual(row['Status'], 'New', 'flags never block');
+  assert.ok(/^Entity: check Maple Street LLC is in good standing: https:\/\/opencorporates\.com\/companies\?q=Maple%20Street%20LLC&jurisdiction_code=us_ny$/.test(flags[0]), flags[0]);
+  assert.ok(/^Refi: confirm Jane Roe \(Maple Street LLC\) is on title/.test(flags[1]), flags[1]);
+  assert.ok(/^Repeat address: seen on DOL-\d{6}-\w{4} \(Dead, Dec 2026, different borrower\)\.$/.test(flags[2]), flags[2]);
+  assert.ok(/Triage \(flags only, not blocked\):\n- Entity: check Maple Street LLC/.test(g.mail.filter(m => /New deal/.test(m.subject))[1].body));
+  assert.ok(!row['Possible duplicate'], 'dead rows are not duplicates, but they are repeat addresses');
+});
+t('title / contract name clears or raises the title flag on edit', () => {
+  const g = load({quiet: true});
+  g.ctx.submit_({deal: deal({purpose: 'purchase'})}); g.fresh();
+  const d = g.ss.tab('Deals'), h = d[0], sh = g.ss.getSheetByName('Deals'), c = h.indexOf('Title / contract name') + 1;
+  assert.ok(/Purchase: confirm Oak Holdings LLC is the buyer/.test(d[1][h.indexOf('Triage flags')]));
+  d[1][c - 1] = 'OAK HOLDINGS, L.L.C.'; g.fresh(); g.ctx.onDealEdit_({range: sh.getRange(2, c), value: 'x'}, sh);
+  assert.ok(!/Purchase:|mismatch/.test(d[1][h.indexOf('Triage flags')]), 'same entity written differently matches');
+  g.fresh(); g.ctx.adminUpdateDeal_('ryan@x', {deal_id: d[1][0], fields: {title_name: 'Birch Partners LP'}});
+  assert.ok(/Title mismatch: borrower "Oak Holdings LLC" vs title or contract "Birch Partners LP"/.test(d[1][h.indexOf('Triage flags')]));
+});
+t('OpenCorporates lookup runs only with a token and reads inactive status', () => {
+  const g = load({quiet: true, props: {OPENCORPORATES_API_TOKEN: 'tok'}, fetch: () => ({code: 200, body: JSON.stringify({results: {companies: [{company: {name: 'OAK HOLDINGS LLC', jurisdiction_code: 'us_ny', current_status: 'Inactive - Dissolution by Proclamation', inactive: true}}]}})})});
+  g.ctx.submit_({deal: deal()}); g.fresh();
+  assert.strictEqual(g.fetches.length, 1); assert.ok(/api_token=tok/.test(g.fetches[0].url));
+  assert.ok(/^Entity: Oak Holdings LLC shows Inactive - Dissolution by Proclamation in NY\. Not in good standing/.test(g.ss.rows('Deals')[0]['Triage flags']));
+  const g2 = load({quiet: true}); g2.ctx.submit_({deal: deal()});
+  assert.strictEqual(g2.fetches.length, 0, 'no token, no outside call');
+});
+t('business capital, MCA and home loans skip triage; digest lists flagged new deals', () => {
+  const g = load({quiet: true, now: ET('2026-12-15T10:00:00').toISOString()});
+  g.ctx.submit_({deal: deal({loan_type: 'mca'})}); g.fresh();
+  assert.strictEqual(g.ss.rows('Deals')[0]['Triage flags'], '');
+  g.ctx.submit_({deal: deal({property_address: '9 Elm St', purpose: 'refinance'})}); g.fresh();
+  g.setNow(ET('2026-12-15T11:00:00')); g.fresh(); g.ctx.approvalDigest();
+  const m = g.mail[g.mail.length - 1];
+  assert.ok(/triage flags on new deals \(1\)\n- DOL-\S+ Bridge, Troy, \$500K: Entity: check Oak Holdings LLC is in good standing; Refi: confirm/.test(m.body), m.body);
+});
+
 console.log(n + ' passed');
