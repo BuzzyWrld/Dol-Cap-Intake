@@ -405,7 +405,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
       .forEach(d => items.push(['clock', 'w', d.id.slice(-4) + ' · ' + (d.address || d.borrower || d.product) + ' is quiet', (d.next_step || 'No next step set') + ' · ' + ago(d.status_updated), () => openDeal(d.id)]));
     open.filter(d => d.value_flag).forEach(d => items.push(['alert', 'w', d.id.slice(-4) + ': check value', d.value_flag, () => openDeal(d.id)]));
     open.filter(d => !d.next_step && !d.stale).forEach(d => items.push(['alert', '', d.id.slice(-4) + ' has no next step', (d.address || d.borrower || d.product) + ' · ' + d.status, () => openDeal(d.id)]));
-    data.deals.filter(d => d.status === 'Withdrawn' && (Date.now() - new Date(d.status_updated)) < 7 * 864e5)
+    data.deals.filter(d => d.status === 'Withdrawn' && !d.test && (Date.now() - new Date(d.status_updated)) < 7 * 864e5)
       .forEach(d => items.push(['alert', '', d.id.slice(-4) + ' withdrawn by ' + (d.rep_name || 'partner'), d.withdraw_reason || 'No reason given', () => openDeal(d.id)]));
     data.deals.filter(d => d.dup_of && !/^(Dead|Withdrawn)$/.test(d.status)).forEach(d => items.push(['deals', '', d.id.slice(-4) + ' looks like a duplicate', String(d.dup_of), () => openDeal(d.id)]));
     if (!items.length) { box.append(el('div', {class: 'empty', text: 'Nothing waiting on you.'})); return; }
@@ -427,7 +427,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
       const qq = q.trim().toLowerCase();
       const rows = data.deals.filter(d => {
         const open = OPEN(d.status);
-        const ok = {open, stale: d.stale, needs: open && !!d.needs.trim(), holds: open && !!d.hold_reason, unassigned: !d.rep_id, dups: !!d.dup_of && open, withdrawn: d.status === 'Withdrawn', done: /^(Closed|Dead)$/.test(d.status), all: true}[dealFilter];
+        const ok = {open, stale: d.stale, needs: open && !!d.needs.trim(), holds: open && !!d.hold_reason, unassigned: !d.rep_id, dups: !!d.dup_of && open, withdrawn: d.status === 'Withdrawn' && !d.test, done: /^(Closed|Dead)$/.test(d.status), all: true}[dealFilter];
         return ok && (!qq || [d.id, d.address, d.city, d.state, d.borrower, d.iso, d.iso_company, d.iso_email, d.rep_name, d.product, d.lender].join(' ').toLowerCase().indexOf(qq) >= 0);
       });
       list.replaceChildren(...(rows.length ? rows.map(dealRow) : [el('div', {class: 'empty', text: 'No deals here.'})]));
@@ -446,6 +446,7 @@ input[type=range].rate{accent-color:var(--gold);width:170px;max-width:100%;heigh
     if (d.dup_of) tags.push(el('span', {class: 'tag', text: 'Duplicate?'}));
     if (!d.rep_id) tags.push(el('span', {class: 'tag b', text: d.attr_status || 'No partner yet'}));
     if (d.occupancy === 'Owner-occupied') tags.push(el('span', {class: 'tag w', text: 'Owner-occupied'}));
+    if (d.test) tags.push(el('span', {class: 'tag', text: 'Test'}));
     if (d.routed) tags.push(el('span', {class: 'tag b', text: 'Sent to CCM'}));
     if (/^(MCA|Business Capital)$/.test(d.product)) tags.push(el('span', {class: 'tag', text: d.product}));
     const head = el('button', {class: 'ih', 'aria-expanded': isOpen ? 'true' : 'false', onclick: () => { openId = isOpen ? '' : d.id; render(); }},

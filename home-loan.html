@@ -50,6 +50,7 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
 .done{display:grid;gap:16px;justify-items:center}
 .seal{width:58px;height:58px;border-radius:50%;border:1px solid var(--gold);display:grid;place-items:center;color:var(--gold2);font-size:26px}
 .hp{position:absolute;left:-9999px}
+  .retry{background:none;border:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:0}
 </style>
 </head>
 <body>
@@ -118,6 +119,22 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
   const $ = s => document.querySelector(s);
   const f = $('#f'), err = $('#err'), go = $('#go');
   const ref = new URLSearchParams(location.search).get('ref') || '';
+  const CCM = 'https://app.crosscountrymortgage.com/#/signup?referrerId=david.schley%40ccm.com', PEND = 'dol_hl_pending';
+  const send = async (body, quiet) => {
+    let j = {};
+    try { const r = await fetch(ENDPOINT, {method: 'POST', body}); j = await r.json(); } catch (_) {}
+    if (j.ok) {
+      try { localStorage.removeItem(PEND); } catch (_) {}
+      if (quiet) return;
+      if (/^https:\/\/app\.crosscountrymortgage\.com\//.test(String(j.apply_url || ''))) $('#apply').href = j.apply_url;
+      $('#ref').textContent = 'Reference ' + j.deal_id; return;
+    }
+    if (quiet) return;
+    const el = $('#ref'); el.textContent = "We didn't get your answers. ";
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'retry'; b.textContent = 'Try again';
+    b.onclick = () => { el.textContent = 'Saving your answers'; send(body); }; el.appendChild(b);
+  };
+  try { const left = localStorage.getItem(PEND); if (left) send(left, true); } catch (_) {}
   const money = v => { const n = parseFloat(String(v || '').replace(/[^0-9.]/g, '')); return isNaN(n) ? null : /k$/i.test(String(v).trim()) ? n * 1e3 : /m$/i.test(String(v).trim()) ? n * 1e6 : n; };
   ['value', 'loan_amount'].forEach(k => f[k].addEventListener('blur', () => { const n = money(f[k].value); if (n) f[k].value = '$' + Math.round(n).toLocaleString('en-US'); }));
   f.property_state.addEventListener('input', () => { f.property_state.value = f.property_state.value.replace(/[^a-z]/gi, '').toUpperCase(); });
@@ -129,18 +146,19 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('email')) ? 'Add a valid email.' : v('phone').replace(/\D/g, '').length < 10 ? 'Add a phone number.' :
       !f.consent.checked ? 'Check the box so a loan officer can contact you.' : '';
     if (miss) { err.textContent = miss; err.hidden = false; return; }
-    go.disabled = true; go.textContent = 'Sending';
     const deal = {loan_type: 'residential', purpose: pick('purpose'), property_type: 'sfr', occupancy: 'owner_occupied',
       property_city: v('property_city'), property_state: v('property_state'), value: money(v('value')), loan_amount: money(v('loan_amount')),
       fico: pick('fico'), close_timeline: pick('close_timeline'), borrower_name: v('name'),
       iso_name: v('name'), iso_email: v('email'), iso_phone: v('phone'), notes: 'Home loan pre-qual. Borrower consented to be contacted by CrossCountry Mortgage.'};
-    let j = {};
-    try { const r = await fetch(ENDPOINT, {method: 'POST', body: JSON.stringify({form: 'home_loan', ref, deal, website: f.website.value})}); j = await r.json(); } catch (_) {}
-    go.disabled = false; go.textContent = 'Continue';
-    if (!j.ok) { err.textContent = "Couldn't send. Try again in a moment."; err.hidden = false; return; }
-    const CCM = 'https://app.crosscountrymortgage.com/#/signup?referrerId=david.schley%40ccm.com';
-    $('#apply').href = /^https:\/\/app\.crosscountrymortgage\.com\//.test(String(j.apply_url || '')) ? j.apply_url : CCM; $('#ref').textContent = 'Reference ' + j.deal_id;
+    // Show the last step right away. The answers save in the background (the server takes several seconds),
+    // are kept on this device until the server confirms, and resend on the next visit if the network drops.
+    const t = new Date(), two = n => String(n).padStart(2, '0');
+    deal.deal_id = 'DOL-' + two(t.getFullYear() % 100) + two(t.getMonth() + 1) + two(t.getDate()) + '-' + Array.from({length: 4}, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+    const body = JSON.stringify({form: 'home_loan', ref, deal, website: f.website.value});
+    try { localStorage.setItem(PEND, body); } catch (_) {}
+    $('#apply').href = CCM; $('#ref').textContent = 'Saving your answers';
     $('#ask').hidden = true; $('#done').hidden = false; window.scrollTo(0, 0);
+    send(body);
   });
 })();
 </script>
